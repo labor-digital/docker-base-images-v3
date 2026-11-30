@@ -77,8 +77,10 @@ Renovate itself once `pr` and `renovate-guard` are green, then released ([design
 Point a moving tag back to an earlier immutable tag. The digest stays the same, so the signature stays valid:
 
 ```bash
-docker buildx imagetools create -t labordigital/docker-base-images-v3:php84 labordigital/docker-base-images-v3:php-8.4.28
-docker buildx imagetools create -t labordigital/docker-base-images-v3:php8.4 labordigital/docker-base-images-v3:php-8.4.28
+R=labordigital/docker-base-images-v3
+for s in "" -dev; do
+  docker buildx imagetools create -t "$R:php84$s" -t "$R:php8.4$s" "$R:php-8.4.28$s"
+done
 ```
 
 Needs a Docker Hub login with push rights. The next release moves the tag forward again, so also revert or hold the change that caused it.

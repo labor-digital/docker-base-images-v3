@@ -12,6 +12,11 @@ concurrency:
   group: pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+# Explicit shell: GitHub then runs bash with -eo pipefail (without it, only -e, and a failing command before a pipe is ignored)
+defaults:
+  run:
+    shell: bash
+
 jobs:
   lint:
     runs-on: ubuntu-24.04

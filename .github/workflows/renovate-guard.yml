@@ -2,15 +2,19 @@
 # Renovate App's review bypass: either a pure, registry-verified upstream patch/digest bump
 # (scripts/renovate-guard.sh), or a PR that a person with write access approved on its current head commit.
 #
-# Never runs PR code: pull_request_target runs this file from master, and the checkout below is always the
-# default branch. The PR is only read through the API. Pinned to GitHub Actions in the ruleset, so the
-# Renovate App (which can write statuses) cannot post this check itself.
+# pull_request_target runs this file from master, and the checkout below is always the default branch, so
+# the PR's code is never run; the PR is only read through the API. Pinned to GitHub Actions in the ruleset,
+# so the Renovate App (which can write statuses) cannot post this check itself.
+#
+# Exception, accepted in the design log (residual risk): pull_request_review runs the PR's OWN copy of this
+# file. A PR that edits it could post a green "renovate-guard" on a review, just as a job of that name added
+# to pr.yml could. Merging such a PR without review still needs the Renovate App's bypass, i.e. its key.
 name: Renovate guard
 
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review]
-  # Re-evaluate when someone approves or a review is dismissed
+  # Re-evaluate when someone approves or a review is dismissed (see the exception above)
   pull_request_review:
     types: [submitted, dismissed]
 
@@ -21,6 +25,11 @@ permissions:
 concurrency:
   group: renovate-guard-${{ github.event.pull_request.number }}
   cancel-in-progress: true
+
+# Explicit shell: GitHub then runs bash with -eo pipefail (without it, only -e, and a failing command before a pipe is ignored)
+defaults:
+  run:
+    shell: bash
 
 jobs:
   renovate-guard:
@@ -49,11 +58,13 @@ jobs:
 
           # Otherwise a person with write access other than the author must have approved the current head commit.
           # Only each reviewer's latest decisive review counts (a later "changes requested" cancels an approval).
+          # An approval counts only on the current head commit, so updating the branch needs a new approval (intended).
           approvers=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" --jq '.[]' | jq -rs --arg sha "$HEAD_SHA" --arg author "$AUTHOR" '
-            map(select(.state != "COMMENTED")) | group_by(.user.login) | map(max_by(.submitted_at))
+            map(select(.state != "COMMENTED" and .user != null)) | group_by(.user.login) | map(max_by(.submitted_at))
             | map(select(.state == "APPROVED" and .commit_id == $sha and .user.login != $author) | .user.login) | .[]')
           for user in $approvers; do
-            perm=$(gh api "repos/$REPO/collaborators/$user/permission" --jq .permission)
+            # A reviewer whose permission can't be looked up (bot, deleted account) doesn't count, but doesn't stop the others
+            perm=$(gh api "repos/$REPO/collaborators/$user/permission" --jq .permission) || continue
             case "$perm" in
               admin|maintain|write)
                 { echo "### Approved by $user ($perm)"; echo '```'; echo "$verdict"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
