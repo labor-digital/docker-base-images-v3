@@ -19,7 +19,7 @@ target "php" {
   name = "php${replace(v.minor, ".", "")}-${stage}"
   matrix = {
     v = [
-      { minor = "8.2", image = "php", tag = "8.2.36-apache", digest = "sha256:832428a7cc89ea5c54e8b23e041809e1fe0e14cfcd605b287505d0bd721b658c" },
+      { minor = "8.2", image = "php", tag = "8.2.36-apache", digest = "sha256:b984866993ba8189f1df9f4fc4a09be9ad7603fd27b20e42a693c830f751f98d" },
       { minor = "8.3", image = "php", tag = "8.3.37-apache", digest = "sha256:fb5e44981a84757b95cd29440f534509f42a9766382c8c83bfd404924a62379b" },
       { minor = "8.4", image = "php", tag = "8.4.28-apache", digest = "sha256:95c1a1dfaaffef4bcfee563838c50620457a3c00196c4bf5ddb66934d707fea2" },
       { minor = "8.5", image = "php", tag = "8.5.13-apache", digest = "sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1" },
