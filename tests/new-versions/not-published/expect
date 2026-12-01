@@ -1,0 +1,2 @@
+No new or end-of-life lines
+- PHP 8.6: `php:8.6.0-apache` is not on Docker Hub yet, retried next run.
