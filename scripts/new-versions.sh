@@ -5,8 +5,10 @@
 #
 # - Adds a line that is released (Node: also LTS), not EOL, missing from docker-bake.hcl, and whose official image
 #   for the line's latest version exists on Docker Hub. The row gets that tag's digest and the stack's tag variant.
-# - Removes the row of a line that is past EOL: no longer rebuilt, its published tags stay (frozen).
+# - Removes the row of a line that is past EOL (no longer rebuilt, its published tags stay) and appends the line to
+#   EOL_LINES, unless the line is in KEEP_LINES (humans only): then it is kept and reported.
 # - Reports lines whose EOL is less than 90 days away.
+# STACK=php or STACK=node limits the run to one stack (the workflow opens one PR per stack).
 # stdout: line 1 is the PR title, the rest a Markdown body. docker-bake.hcl is unchanged if there is nothing to do.
 # Any fetch or parse error exits non-zero ("new-versions: ..." on stderr) without touching the file.
 #
@@ -40,9 +42,34 @@ lookup() {
 # Same row format as renovate-guard.sh and Renovate's regex manager
 row='^([[:space:]]*)\{ line = "([0-9]+(\.[0-9]+)?)", image = "(php|node)", tag = "([0-9]+\.[0-9]+\.[0-9]+)(-[a-z0-9.-]+)", digest = "(sha256:[a-f0-9]{64})" \},[[:space:]]*$'
 new_bake=$(cat "$bake")
-title_parts=() added=() removed=() eol_soon=() skipped=()
+title_parts=() added=() removed=() eol_soon=() skipped=() kept=()
 
-for stack in php node; do
+# Entries ("<stack> <line>") of a list variable in docker-bake.hcl, written one entry per line:
+#   variable "EOL_LINES" {
+#     default = [
+#       "php 8.1",
+#     ]
+#   }
+list_re='^[[:space:]]*"(php|node) ([0-9]+(\.[0-9]+)?)",[[:space:]]*$'
+list_entries() {
+  local body l
+  body=$(awk -v h="variable \"$1\" {" '$0 == h {s = 1; next}
+    s == 1 { if ($0 ~ /^[[:space:]]*default = \[[[:space:]]*$/) { s = 2; next } else exit }
+    s == 2 && /^[[:space:]]*\][[:space:]]*$/ { s = 3; exit }
+    s == 2 { print }
+    END { exit s == 3 ? 0 : 1 }' <<< "$new_bake") || die "variable $1 is missing or not a one-entry-per-line list"
+  while IFS= read -r l; do
+    [ -n "$l" ] || continue
+    [[ "$l" =~ $list_re ]] || die "$1 entry is not '\"<php|node> <line>\",': $l"
+    echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
+  done <<< "$body"
+}
+keep_lines=$(list_entries KEEP_LINES)
+list_entries EOL_LINES > /dev/null
+
+stacks="${STACK:-php node}"
+[[ "$stacks" =~ ^(php|node|php\ node)$ ]] || die "STACK must be php or node"
+for stack in $stacks; do
   case "$stack" in
     php) name=PHP line_re='^[0-9]+\.[0-9]+$' url=https://endoflife.date/api/php.json file="${PHP_FEED:-}" ;;
     node) name=Node line_re='^[0-9]+$' url=https://endoflife.date/api/nodejs.json file="${NODE_FEED:-}" ;;
@@ -82,12 +109,14 @@ for stack in php node; do
     fi
 
     if [ "$in_bake" = true ]; then
-      if [ "$past" = true ]; then
+      if [ "$past" = true ] && grep -qxF "$stack $cycle" <<< "$keep_lines"; then
+        kept+=("- $name $cycle: past end of life since $eol, still built because it is in KEEP_LINES.")
+      elif [ "$past" = true ]; then
         mapfile -t keep < <(printf '%s\n' "${keep[@]}" | grep -vF "line = \"$cycle\"," || true)
         removed+=("$name $cycle")
         title_parts+=("$stack|drop $name $cycle (EOL)")
       elif [ "$eol" != false ] && [[ "$eol" < "$soon" ]]; then
-        eol_soon+=("- $name $cycle reaches end of life on $eol. After that, this workflow removes its row.")
+        eol_soon+=("- $name $cycle reaches end of life on $eol. After that, this workflow removes its row unless it is in KEEP_LINES.")
       fi
       continue
     fi
@@ -120,6 +149,13 @@ for stack in php node; do
   new_bake=$(head -n $((first - 1)) <<< "$new_bake"; echo "$block"; tail -n +$((last + 1)) <<< "$new_bake")
 done
 
+# Removed lines are recorded in EOL_LINES (appended before the list's closing bracket)
+if [ "${#removed[@]}" -gt 0 ]; then
+  entries=$(printf '    "%s",\n' "${removed[@]}" | tr '[:upper:]' '[:lower:]')
+  new_bake=$(awk -v h='variable "EOL_LINES" {' -v e="$entries" '$0 == h {s = 1}
+    s == 1 && /^[[:space:]]*\][[:space:]]*$/ {print e; s = 0} {print}' <<< "$new_bake")
+fi
+
 # Write only on a change, so a no-op leaves no diff (not even whitespace)
 [ "$new_bake" = "$(cat "$bake")" ] || printf '%s\n' "$new_bake" > "$bake"
 
@@ -133,8 +169,9 @@ fi
 echo
 echo "Opened by \`.github/workflows/new-versions.yml\` (\`scripts/new-versions.sh\`, data from endoflife.date). Needs a review."
 [ "${#added[@]}" -eq 0 ] || printf '\n### New lines\n\n%s\n' "$(printf '%s\n' "${added[@]}")"
-[ "${#removed[@]}" -eq 0 ] || printf '\n### Past end of life: row removed\n\nNo longer rebuilt; the published tags stay as they are.\n\n%s\n' \
+[ "${#removed[@]}" -eq 0 ] || printf '\n### Past end of life: row removed\n\nNo longer rebuilt; the published tags stay as they are. Recorded in EOL_LINES; to keep building a line, add it to KEEP_LINES instead.\n\n%s\n' \
   "$(printf -- '- %s\n' "${removed[@]}")"
+[ "${#kept[@]}" -eq 0 ] || printf '\n### Kept past end of life\n\n%s\n' "$(printf '%s\n' "${kept[@]}")"
 [ "${#eol_soon[@]}" -eq 0 ] || printf '\n### End of life in less than 90 days\n\n%s\n' "$(printf '%s\n' "${eol_soon[@]}")"
 [ "${#skipped[@]}" -eq 0 ] || printf '\n### Skipped\n\n%s\n' "$(printf '%s\n' "${skipped[@]}")"
 [ "${#added[@]}" -eq 0 ] || printf '\nBefore merging: check the boilerplates and any line-specific code (e.g. in `images/*/Dockerfile`) for new lines.\n'

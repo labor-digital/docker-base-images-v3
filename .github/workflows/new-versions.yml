@@ -1,5 +1,5 @@
 # New PHP and Node lines (.design-log/001 §4.2): weekly, scripts/new-versions.sh decides from endoflife.date and
-# Docker Hub. If docker-bake.hcl changes, one PR from a fixed branch is opened or updated through the Renovate App
+# Docker Hub, once per stack. If docker-bake.hcl changes, one PR per stack (fixed branch) is opened or updated through the Renovate App
 # (so pr.yml and renovate-guard run on it). Adding or removing a line is never a pure bump, so it always needs a review.
 # Never pushes to master.
 name: New versions
@@ -28,12 +28,18 @@ defaults:
 jobs:
   new-versions:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [php, node]
+    name: new-versions (${{ matrix.stack }})
     permissions:
       contents: read
     env:
       # Company rule: only feature/*, bugfix/*, hotfix/*, renovate/* branches get PR builds. Not renovate/*:
       # Renovate prunes branches under its own prefix.
-      BRANCH: feature/new-lines
+      BRANCH: feature/new-lines-${{ matrix.stack }}
+      STACK: ${{ matrix.stack }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

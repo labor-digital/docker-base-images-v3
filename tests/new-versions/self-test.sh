@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs scripts/new-versions.sh against every case folder here, without network access.
 # A case has bake.hcl (input), today, expect (lines its output must contain) and optionally expected.hcl (the
-# result; missing = must stay unchanged) and its own php.json / node.json / registry.txt instead of the shared ones.
+# result; missing = must stay unchanged), stack (STACK for the run) and its own php.json / node.json / registry.txt
+# instead of the shared ones.
 # fail-* cases must stop with a deliberate "new-versions: " error and leave the file unchanged.
 set -euo pipefail
 
@@ -15,7 +16,8 @@ for dir in "$here"/*/; do
   pick() { if [ -f "$dir/$1" ]; then echo "$dir/$1"; else echo "$here/$1"; fi; }
   cp "$dir/bake.hcl" "$tmp/$name.hcl"
   rc=0
-  out=$(BAKE_FILE="$tmp/$name.hcl" TODAY=$(cat "$dir/today") PHP_FEED=$(pick php.json) NODE_FEED=$(pick node.json) \
+  stack=""; [ ! -f "$dir/stack" ] || stack=$(cat "$dir/stack")
+  out=$(STACK="$stack" BAKE_FILE="$tmp/$name.hcl" TODAY=$(cat "$dir/today") PHP_FEED=$(pick php.json) NODE_FEED=$(pick node.json) \
     REGISTRY_FIXTURE=$(pick registry.txt) "$here/../../scripts/new-versions.sh" 2>&1) || rc=$?
 
   problems=()

@@ -1,0 +1,2 @@
+No new or end-of-life lines
+- PHP 8.1: past end of life since 2025-12-31, still built because it is in KEEP_LINES.
