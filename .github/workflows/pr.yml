@@ -112,10 +112,11 @@ jobs:
         env:
           PUBLISHED: ${{ matrix.published }}
         run: |
+          # .trivyignore.yaml: the only bypass (D9), each entry narrow, with reason and expiry date
           scan() {
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore.yaml:/trivyignore.yaml:ro" \
               aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
-              image --scanners vuln --severity CRITICAL --ignore-unfixed --format json --quiet "$@" \
+              image --scanners vuln --severity CRITICAL --ignore-unfixed --ignorefile /trivyignore.yaml --format json --quiet "$@" \
               | jq -r '[.Results[]?.Vulnerabilities[]? | "\(.VulnerabilityID) \(.PkgName)"] | unique[]'
           }
           scan "$IMAGE_REF" > /tmp/new.txt

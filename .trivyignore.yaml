@@ -1,0 +1,12 @@
+# The only way past the Trivy gate (decision D9): one entry per finding, as narrow as possible,
+# with the reason and an expiry date. When it expires, the gate fails again and the entry is re-evaluated.
+vulnerabilities:
+  - id: CVE-2026-137199
+    # Only npm's own bundled copy; a cross-spawn that a project installs is still reported.
+    paths:
+      - "usr/local/lib/node_modules/npm/node_modules/cross-spawn/package.json"
+    statement: >-
+      cross-spawn 7.0.6 bundled inside npm 10.9.9 of the official node:22 image. The flaw is a command injection
+      on Windows when spawning batch files; these images are Linux only. Fixed upstream once node:22 ships an npm
+      with cross-spawn >= 7.1.0 (node:24's npm 11 no longer bundles it).
+    expired_at: 2027-03-01
