@@ -55,6 +55,20 @@ DOCKER_BASE_TAG=php84
   through `runuser` instead of a `sudo` wrapper. Production images no longer contain `sudo`, `vim`, `nano`, `zip` or the
   curl/zip development headers. A project that calls `sudo` or `zip` at runtime (e.g. the Factory console) installs them itself.
 
+## Boilerplates
+
+`boilerplates/` holds one project template per stack for `lab init`: `PHP`, `PHP - no mysql` and `Node`.
+The version is `DOCKER_BASE_TAG` in the template's `.env.template` and defaults to the newest line (`php85`, `node24`);
+change it there (and `src/composer.json` for PHP) to start on an older line. lab-cli still defaults to v2, so pass the repository:
+
+```bash
+lab init --repository https://github.com/labor-digital/docker-base-images-v3.git --boilerplate "PHP"
+```
+
+No certificate is needed: the container generates a self-signed one. To use your own (e.g. mkcert), uncomment the
+`/var/cert` mounts in `docker-compose.yml`. `tests/boilerplate.sh <dev-image>` starts `boilerplates/php` with compose and
+checks HTTP, HTTPS and the dev hooks; `pr.yml` runs it for the newest PHP line.
+
 ## Working on this repo
 
 Requirements: Docker with buildx. Linters run from pinned images, so nothing else needs installing.

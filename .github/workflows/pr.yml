@@ -63,6 +63,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       list: ${{ steps.list.outputs.list }}
+      boilerplate: ${{ steps.boilerplate.outputs.target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,6 +80,17 @@ jobs:
           }]')
           echo "$list" | jq .
           echo "list=$list" >> "$GITHUB_OUTPUT"
+      # D3: boilerplates/php defaults to the newest PHP line, and the boilerplate test runs on that line's dev image
+      - name: Boilerplate test target
+        id: boilerplate
+        env:
+          LIST: ${{ steps.list.outputs.list }}
+        run: |
+          newest=$(jq -r '[.[] | select(.stage == "dev" and (.name | startswith("php")))]
+            | max_by(.version | split(".") | map(tonumber)) | .name' <<< "$LIST")
+          tag=$(sed -n 's/^DOCKER_BASE_TAG=//p' boilerplates/php/.env.template)
+          [ "$tag-dev" = "$newest" ] || { echo "::error::boilerplates/php/.env.template has DOCKER_BASE_TAG=$tag, the newest PHP line is ${newest%-dev}"; exit 1; }
+          echo "target=$newest" >> "$GITHUB_OUTPUT"
 
   build:
     needs: [lint, targets]
@@ -116,6 +128,10 @@ jobs:
 
       - name: Smoke test
         run: tests/smoke.sh "$IMAGE_REF" "$STAGE" "$VERSION"
+
+      - name: Boilerplate test (boilerplates/php)
+        if: matrix.name == needs.targets.outputs.boilerplate
+        run: tests/boilerplate.sh "$IMAGE_REF"
 
       # Fails only on a fixable CRITICAL that the currently published tag of this line does not already have
       # (D9). Otherwise one old upstream CVE without a fix would block every security update behind it.
