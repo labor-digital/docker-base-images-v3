@@ -88,14 +88,15 @@ Renovate itself once `pr` and `renovate-guard` are green, then released ([design
 `new-versions.yml` runs `scripts/new-versions.sh` every Monday ([design log §4.2](.design-log/001-v3-architecture.md)). Data comes from endoflife.date.
 
 - It **adds a line** that is released (Node: also LTS), not end of life, missing from `docker-bake.hcl`, and whose official image is on Docker Hub.
-- It **removes the row of a line past end of life**. The line is then no longer built; its published tags stay.
+- It **removes the row of a line past end of life** and records it in `EOL_LINES` (in `docker-bake.hcl`). The line is then no longer built; its published tags stay.
+  To keep building a line past end of life (e.g. a project still needs fixes), add it to `KEEP_LINES` by hand (`"php 8.2",`, one entry per line); the PR text then lists it as kept.
 - Lines that reach end of life within 90 days are listed in the PR text.
 
-The changes go into one PR from `feature/new-lines`, opened by the Renovate App. It always needs a review, because it is not a pure bump.
+The changes go into one PR per stack, from `feature/new-lines-php` and `feature/new-lines-node`, opened by the Renovate App. It always needs a review, because it is not a pure bump.
 While the PR is open, new results are added as commits on top (the branch may be behind master: use "Update branch").
-If anyone else has commits on that branch, a run with a different result fails instead of touching it, until the PR is merged or closed.
+If anyone else has commits on such a branch, a run with a different result fails instead of touching it, until the PR is merged or closed.
 Run it by hand with "Run workflow" (tick `dryRun` to only see the result in the run summary), or locally with
-`scripts/new-versions.sh` (edits `docker-bake.hcl`; needs bash 5, GNU date, curl, jq). Self-test: `tests/new-versions/self-test.sh`.
+`scripts/new-versions.sh` (edits `docker-bake.hcl`; `STACK=php` or `STACK=node` for one stack; needs bash 5, GNU date, curl, jq). Self-test: `tests/new-versions/self-test.sh`.
 
 ### Rollback
 

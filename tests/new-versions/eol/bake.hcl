@@ -1,4 +1,15 @@
 # Trimmed docker-bake.hcl: only what scripts/new-versions.sh reads and writes
+variable "EOL_LINES" {
+  default = [
+    "php 7.4",
+  ]
+}
+
+variable "KEEP_LINES" {
+  default = [
+  ]
+}
+
 target "php" {
   matrix = {
     v = [

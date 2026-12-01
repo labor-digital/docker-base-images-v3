@@ -18,6 +18,20 @@ variable "DOPPLER_VERSION" {
   default = "3.77.1"
 }
 
+# Lines past upstream end of life whose rows new-versions.yml removed: their tags stay published but are no
+# longer built. Written by scripts/new-versions.sh, one "<stack> <line>" entry per line.
+variable "EOL_LINES" {
+  default = [
+  ]
+}
+
+# Lines to keep building past end of life (e.g. a project still needs fixes): new-versions.yml never removes
+# their rows. Edited by humans only (review), one "<stack> <line>" entry per line, e.g. "php 8.2".
+variable "KEEP_LINES" {
+  default = [
+  ]
+}
+
 group "default" {
   targets = ["php", "node"]
 }
