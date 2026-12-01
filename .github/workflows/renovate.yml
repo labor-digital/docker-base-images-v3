@@ -32,7 +32,8 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
+          # Same as v2: the org stores the client id as a secret, a repo variable would take precedence
+          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID || secrets.RENOVATE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
 
       # An app installation token can't query /user, so Renovate needs its commit author spelled out.
@@ -66,9 +67,9 @@ jobs:
           RENOVATE_PLATFORM_COMMIT: 'enabled'
           # Empty means a real run (the action has no args input since v19).
           RENOVATE_DRY_RUN: ${{ inputs.dryRun && 'full' || '' }}
-          # Authenticated Docker Hub lookups (rate limits). Read-only token, not the push token.
+          # Authenticated Docker Hub lookups (rate limits) once a read-only token exists; never the push token.
+          # Without DOCKERHUB_READ_TOKEN, Renovate looks up anonymously.
           RENOVATE_HOST_RULES: >-
-            [{"hostType":"docker","matchHost":"index.docker.io",
-              "username":"${{ secrets.DOCKERHUB_READ_USERNAME }}",
-              "password":"${{ secrets.DOCKERHUB_READ_TOKEN }}"}]
+            ${{ secrets.DOCKERHUB_READ_TOKEN && format('[{{"hostType":"docker","matchHost":"index.docker.io","username":"{0}","password":"{1}"}}]',
+              secrets.DOCKERHUB_READ_USERNAME, secrets.DOCKERHUB_READ_TOKEN) || '[]' }}
           LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
