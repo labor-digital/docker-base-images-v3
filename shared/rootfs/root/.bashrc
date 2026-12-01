@@ -92,7 +92,10 @@ set_permissions_forced() {
 	export HONOR_PERMISSION_MARKERS="1"
 }
 
-# Used as a hook to run the .bashrc script of our dev container
+# Hooks: stack-specific helpers (e.g. the npm wrapper of the Node image), then the dev additions, which may override them
+if [ -f "/root/bashrc-stack.sh" ]; then
+	source /root/bashrc-stack.sh
+fi
 if [ -f "/root/bashrc-dev.sh" ]; then
 	source /root/bashrc-dev.sh
 fi

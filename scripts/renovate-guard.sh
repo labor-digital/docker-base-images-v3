@@ -5,9 +5,9 @@
 #
 # <files.json> is the PR's file list from GET /repos/{repo}/pulls/{n}/files. The PR's code is never
 # checked out or executed; only this diff text is read.
-# Exit 0 only if the PR is a pure upstream patch or digest bump of existing lines in docker-bake.hcl,
-# and every new digest is exactly what Docker Hub serves for that tag right now. Exit 1 otherwise,
-# with the reasons on stderr.
+# Exit 0 only if the PR is a pure upstream update of existing lines in docker-bake.hcl (PHP: patch or digest,
+# Node: minor, patch or digest, never into another line), and every new digest is exactly what Docker Hub serves
+# for that tag right now. Exit 1 otherwise, with the reasons on stderr.
 #
 # Self-test: REGISTRY_FIXTURE=<file with "image:tag digest" lines> replaces the Docker Hub lookup.
 set -euo pipefail
@@ -32,9 +32,10 @@ lookup() {
 patch=$(jq -r '.[0].patch // empty' "$files_json")
 [ -n "$patch" ] || fail "GitHub returned no diff for docker-bake.hcl"
 
-# 2. Every changed line is a version row (same format Renovate's regex manager writes)
-row='^[[:space:]]*\{ minor = "([0-9]+\.[0-9]+)", image = "(php|node)", tag = "([0-9]+)\.([0-9]+)\.([0-9]+)(-[a-z0-9.-]+)", digest = "(sha256:[a-f0-9]{64})" \},[[:space:]]*$'
-declare -A old_tag=() old_image=() old_digest=()
+# 2. Every changed line is a version row (same format Renovate's regex manager writes).
+#    A PHP line is a minor ("8.4"), a Node line is a major ("22").
+row='^[[:space:]]*\{ line = "([0-9]+(\.[0-9]+)?)", image = "(php|node)", tag = "([0-9]+\.[0-9]+\.[0-9]+)(-[a-z0-9.-]+)", digest = "(sha256:[a-f0-9]{64})" \},[[:space:]]*$'
+declare -A old_version=() old_suffix=() old_image=() old_digest=()
 added=()
 while IFS= read -r line; do
   case "$line" in
@@ -43,12 +44,13 @@ while IFS= read -r line; do
     -*|+*)
       body="${line:1}"
       [[ "$body" =~ $row ]] || fail "changed line is not a version row: $body"
-      minor="${BASH_REMATCH[1]}"
+      id="${BASH_REMATCH[1]}"
       if [[ "$line" == -* ]]; then
-        [ -z "${old_tag[$minor]:-}" ] || fail "line $minor removed twice"
-        old_image[$minor]="${BASH_REMATCH[2]}"
-        old_tag[$minor]="${BASH_REMATCH[3]}.${BASH_REMATCH[4]}.${BASH_REMATCH[5]}${BASH_REMATCH[6]}"
-        old_digest[$minor]="${BASH_REMATCH[7]}"
+        [ -z "${old_version[$id]:-}" ] || fail "line $id removed twice"
+        old_image[$id]="${BASH_REMATCH[3]}"
+        old_version[$id]="${BASH_REMATCH[4]}"
+        old_suffix[$id]="${BASH_REMATCH[5]}"
+        old_digest[$id]="${BASH_REMATCH[6]}"
       else
         added+=("$body")
       fi
@@ -58,30 +60,31 @@ while IFS= read -r line; do
 done <<< "$patch"
 
 [ "${#added[@]}" -gt 0 ] || fail "no version row was changed"
-[ "${#added[@]}" -eq "${#old_tag[@]}" ] || fail "${#old_tag[@]} rows removed but ${#added[@]} added"
+[ "${#added[@]}" -eq "${#old_version[@]}" ] || fail "${#old_version[@]} rows removed but ${#added[@]} added"
 
-# 3. Each added row replaces the row of the same line: same image, same minor, same suffix, patch not lower,
-#    and the new digest is what the registry serves for the new tag
+# 3. Each added row replaces the row of the same line: same image, version still inside the line, same variant,
+#    version not lower, and the new digest is what the registry serves for the new tag
 seen=()
 for body in "${added[@]}"; do
   [[ "$body" =~ $row ]]
-  minor="${BASH_REMATCH[1]}" image="${BASH_REMATCH[2]}"
-  major_minor="${BASH_REMATCH[3]}.${BASH_REMATCH[4]}" patch_no="${BASH_REMATCH[5]}" suffix="${BASH_REMATCH[6]}"
-  tag="${major_minor}.${patch_no}${suffix}" digest="${BASH_REMATCH[7]}"
+  id="${BASH_REMATCH[1]}" image="${BASH_REMATCH[3]}" version="${BASH_REMATCH[4]}" suffix="${BASH_REMATCH[5]}" digest="${BASH_REMATCH[6]}"
+  tag="$version$suffix" old_tag="${old_version[$id]:-}${old_suffix[$id]:-}"
 
-  [ -n "${old_tag[$minor]:-}" ] || fail "line $minor is new, new lines need a review"
-  [[ " ${seen[*]:-} " != *" $minor "* ]] || fail "line $minor added twice"
-  seen+=("$minor")
-  [ "$image" = "${old_image[$minor]}" ] || fail "line $minor changes image ${old_image[$minor]} -> $image"
-  [ "$major_minor" = "$minor" ] || fail "line $minor gets tag $tag from another minor"
-
-  [[ "${old_tag[$minor]}" =~ ^[0-9]+\.[0-9]+\.([0-9]+)(-.+)$ ]]
-  old_patch="${BASH_REMATCH[1]}" old_suffix="${BASH_REMATCH[2]}"
-  [ "$suffix" = "$old_suffix" ] || fail "line $minor changes variant $old_suffix -> $suffix"
-  [ "$patch_no" -ge "$old_patch" ] || fail "line $minor goes back from ${old_tag[$minor]} to $tag"
-  [ "$tag:$digest" != "${old_tag[$minor]}:${old_digest[$minor]}" ] || fail "line $minor is unchanged"
+  [ -n "${old_version[$id]:-}" ] || fail "line $id is new, new lines need a review"
+  [[ " ${seen[*]:-} " != *" $id "* ]] || fail "line $id added twice"
+  seen+=("$id")
+  [ "$image" = "${old_image[$id]}" ] || fail "line $id changes image ${old_image[$id]} -> $image"
+  case "$image" in
+    php) [[ "$id" == *.* ]] || fail "php line $id is not a minor" ;;
+    node) [[ "$id" != *.* ]] || fail "node line $id is not a major" ;;
+  esac
+  [[ "$version" == "$id".* ]] || fail "line $id gets tag $tag from another line"
+  [ "$suffix" = "${old_suffix[$id]}" ] || fail "line $id changes variant ${old_suffix[$id]} -> $suffix"
+  [ "$(printf '%s\n%s\n' "${old_version[$id]}" "$version" | sort -V | tail -n1)" = "$version" ] \
+    || fail "line $id goes back from $old_tag to $tag"
+  [ "$tag:$digest" != "$old_tag:${old_digest[$id]}" ] || fail "line $id is unchanged"
 
   current=$(lookup "$image:$tag") || fail "could not look up $image:$tag on Docker Hub"
   [ "$current" = "$digest" ] || fail "$image:$tag is $current on Docker Hub, the PR pins $digest"
-  echo "ok: $minor $image ${old_tag[$minor]} -> $tag ($digest)"
+  echo "ok: $id $image $old_tag -> $tag ($digest)"
 done

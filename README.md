@@ -1,6 +1,6 @@
 # LABOR.digital Docker Base Images (v3)
 
-Base images for LABOR projects: PHP + Apache (and Node, from phase 4).
+Base images for LABOR projects: PHP + Apache, and Node.js (LTS lines).
 Successor of [docker-base-images-v2](https://github.com/labor-digital/docker-base-images-v2).
 Why v3 exists, and every design decision, are in [.design-log/001-v3-architecture.md](.design-log/001-v3-architecture.md).
 
@@ -15,6 +15,9 @@ Image: `labordigital/docker-base-images-v3`
 | `php8.4`, `php84` | newest patch of PHP 8.4 | yes, with every upstream patch or security fix |
 | `php-8.4.28` | exactly PHP 8.4.28 | never once published, use it to pin or roll back |
 | `…-dev` (e.g. `php84-dev`) | same plus composer, git, mysql client, sudo, dev php.ini | as above |
+| `node22` | newest release of the Node 22 LTS line | yes, with every upstream release or security fix |
+| `node-22.23.5` | exactly Node 22.23.5 | never once published |
+| `…-dev` (e.g. `node22-dev`) | same plus git, sudo, nodemon, npm-check-updates, `NODE_ENV=development` | as above |
 
 Supported lines are whatever [docker-bake.hcl](docker-bake.hcl) lists. Lines past upstream end of life are no longer built.
 
@@ -38,7 +41,9 @@ DOCKER_BASE_TAG=php84
 
 - `CMD` is `doppler run -- /opt/bootstrap.sh`. Override it with `/opt/bootstrap.sh` to run without Doppler.
 - Project hooks (same as v2): `/opt/project/{bootstrap,build,development,directories,permissions}.sh`, `/opt/.env.app`.
-- Environment: `PROJECT_ENV` (default `prod`), `APACHE_WEBROOT` (default `/var/www/html`), `DEFAULT_OWNER`, `DEFAULT_PERMISSIONS`.
+- Environment: `PROJECT_ENV` (default `prod`), `DEFAULT_OWNER`, `DEFAULT_PERMISSIONS`; PHP: `APACHE_WEBROOT` (default `/var/www/html`).
+- Node: the app lives in `/var/www/html`, bootstrap runs `npm run ${APP_RUN_SCRIPT:-start}` **as the `node` user** (hooks still run as root);
+  the dev image switches to `start:development` when the project defines it. Port 8000 is exposed.
 
 ### What changed compared to v2
 
@@ -46,6 +51,9 @@ DOCKER_BASE_TAG=php84
 - **Production images** no longer contain `sudo`, `vim`, `nano`, `zip` or `graphviz`. They are still in `-dev` except `zip`/`graphviz`.
 - **Dropped extensions:** `mcrypt` (abandoned upstream). Dropped from `php82-dev`: xdebug.
 - `LogLevel` is `notice` for every line (v2 php84 had `info`).
+- **Node** is built on Debian 13 (`-trixie-slim`, like the PHP images), v2 used bookworm. The app still runs as `node`, now
+  through `runuser` instead of a `sudo` wrapper. Production images no longer contain `sudo`, `vim`, `nano`, `zip` or the
+  curl/zip development headers. A project that calls `sudo` or `zip` at runtime (e.g. the Factory console) installs them itself.
 
 ## Working on this repo
 
@@ -56,6 +64,8 @@ docker buildx bake --print                    # what would be built
 docker buildx bake php84-base php84-dev --load
 tests/smoke.sh labordigital/docker-base-images-v3:php-8.4.28 base 8.4.28
 tests/smoke.sh labordigital/docker-base-images-v3:php-8.4.28-dev dev 8.4.28
+docker buildx bake node22-base --load
+tests/smoke.sh labordigital/docker-base-images-v3:node-22.23.5 base 22.23.5
 ```
 
 Every change goes through a pull request: `feature/*`, `bugfix/*`, `renovate/*` → `master`, Conventional Commits, merge commits (no squash).
@@ -63,11 +73,12 @@ A code owner must approve (`.github/CODEOWNERS`). As a reviewer, also pull the P
 
 ### Auto lane: security updates without review
 
-Upstream patch or digest updates of `php` / `node` (e.g. `8.4.28` → `8.4.29`, or a Debian rebuild of `8.4.28`) are merged by
+Upstream updates within a line (PHP patch, e.g. `8.4.28` → `8.4.29`; Node minor or patch, e.g. `22.23.5` → `22.24.0`; or a Debian rebuild
+of the same tag) are merged by
 Renovate itself once `pr` and `renovate-guard` are green, then released ([design log §4.1](.design-log/001-v3-architecture.md)).
 
-- **`renovate-guard`** passes only for a diff that changes nothing but version rows in `docker-bake.hcl`, within the same minor,
-  with digests that match Docker Hub right now (`scripts/renovate-guard.sh`, self-test in `tests/guard/`). Any other PR needs an
+- **`renovate-guard`** passes only for a diff that changes nothing but version rows in `docker-bake.hcl`,
+  within the same line, with digests that match Docker Hub right now (`scripts/renovate-guard.sh`, self-test in `tests/guard/`). Any other PR needs an
   approval from someone with write access on its current commit.
 - **Trivy** in `pr.yml` fails only on a fixable CRITICAL that the published tag of that line does not already have.
 - Every auto-merged release is logged on the open issue labelled `auto-lane`. Skim it weekly.

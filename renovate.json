@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "Keeps every pinned dependency of this repo current.",
-    "Auto lane: upstream php/node patch or digest updates in docker-bake.hcl merge without review once pr and",
+    "Auto lane: upstream updates inside a line in docker-bake.hcl (PHP patch/digest, Node minor/patch/digest) merge without review once pr and",
     "renovate-guard are green. Everything else waits for a human. See .design-log/001-v3-architecture.md section 4.1."
   ],
   "extends": [
@@ -34,29 +34,43 @@
       "datasourceTemplate": "docker"
     },
     {
-      "description": "Doppler CLI version installed in the images.",
+      "description": "Doppler CLI version installed in every image (pinned once in docker-bake.hcl).",
       "customType": "regex",
-      "managerFilePatterns": ["/^images/.+/Dockerfile$/"],
-      "matchStrings": ["ARG DOPPLER_VERSION=(?<currentValue>\\S+)"],
+      "managerFilePatterns": ["/^docker-bake\\.hcl$/"],
+      "matchStrings": ["variable \"DOPPLER_VERSION\" \\{\\s*default = \"(?<currentValue>[^\"]+)\""],
       "depNameTemplate": "DopplerHQ/cli",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v?(?<version>.+)$"
+    },
+    {
+      "description": "Global npm tools of the Node dev image.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^images/node/Dockerfile$/"],
+      "matchStrings": ["(?<depName>nodemon|npm-check-updates)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "npm"
     }
   ],
   "packageRules": [
     {
-      "description": "A line is fixed to its minor (php 8.4 stays 8.4). New lines come from scripts/new-versions.sh, not from Renovate.",
+      "description": "A PHP line is a minor (8.4 stays 8.4). New lines come from scripts/new-versions.sh, not from Renovate.",
       "matchDatasources": ["docker"],
-      "matchPackageNames": ["php", "node"],
+      "matchPackageNames": ["php"],
       "matchUpdateTypes": ["major", "minor"],
       "enabled": false
     },
     {
-      "description": "Auto lane (.design-log/001 §4.1). renovate-guard re-checks the diff and the registry digest; the master-review ruleset lets only this app skip the review, never the checks.",
+      "description": "A Node line is an LTS major (22 stays 22, its minor releases are normal updates). New lines come from scripts/new-versions.sh.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Auto lane (.design-log/001 §4.1): every update the two rules above leave enabled. renovate-guard re-checks the diff and the registry digest; the master-review ruleset lets only this app skip the review, never the checks.",
       "matchFileNames": ["docker-bake.hcl"],
       "matchDatasources": ["docker"],
       "matchPackageNames": ["php", "node"],
-      "matchUpdateTypes": ["patch", "digest"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": false,
