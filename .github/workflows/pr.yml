@@ -80,17 +80,18 @@ jobs:
           }]')
           echo "$list" | jq .
           echo "list=$list" >> "$GITHUB_OUTPUT"
-      # D3: boilerplates/php defaults to the newest PHP line, and the boilerplate test runs on that line's dev image
+      # The boilerplate test runs on the dev image of the line boilerplates/php uses. That line must be supported and
+      # floating (php85); moving the boilerplate to a newer line is a deliberate human change (D3).
       - name: Boilerplate test target
         id: boilerplate
         env:
           LIST: ${{ steps.list.outputs.list }}
         run: |
-          newest=$(jq -r '[.[] | select(.stage == "dev" and (.name | startswith("php")))]
-            | max_by(.version | split(".") | map(tonumber)) | .name' <<< "$LIST")
           tag=$(sed -n 's/^DOCKER_BASE_TAG=//p' boilerplates/php/.env.template)
-          [ "$tag-dev" = "$newest" ] || { echo "::error::boilerplates/php/.env.template has DOCKER_BASE_TAG=$tag, the newest PHP line is ${newest%-dev}"; exit 1; }
-          echo "target=$newest" >> "$GITHUB_OUTPUT"
+          if [[ ! "$tag" =~ ^php[0-9]+$ ]] || ! jq -e --arg t "$tag-dev" 'any(.[]; .name == $t)' <<< "$LIST" > /dev/null; then
+            echo "::error::boilerplates/php/.env.template: DOCKER_BASE_TAG=$tag is not a supported floating PHP line (e.g. php85)"; exit 1
+          fi
+          echo "target=$tag-dev" >> "$GITHUB_OUTPUT"
 
   build:
     needs: [lint, targets]

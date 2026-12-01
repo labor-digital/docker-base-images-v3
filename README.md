@@ -67,7 +67,7 @@ lab init --repository https://github.com/labor-digital/docker-base-images-v3.git
 
 No certificate is needed: the container generates a self-signed one. To use your own (e.g. mkcert), uncomment the
 `/var/cert` mounts in `docker-compose.yml`. `tests/boilerplate.sh <dev-image>` starts `boilerplates/php` with compose and
-checks HTTP, HTTPS and the dev hooks; `pr.yml` runs it for the newest PHP line.
+checks HTTP, HTTPS and the dev hooks; `pr.yml` runs it for the PHP line the boilerplate uses.
 
 ## Working on this repo
 
