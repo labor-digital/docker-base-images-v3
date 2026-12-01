@@ -62,34 +62,61 @@ jobs:
           private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
+          # Moving an existing PR branch onto a newer master that changed .github/workflows/** counts as updating
+          # workflows; GitHub rejects that without this permission. The step below only writes docker-bake.hcl.
+          permission-workflows: write
 
-      # Commits through the API (signed by the app, no git credentials on disk). The branch is reset to master
-      # only when its docker-bake.hcl differs, so a rerun with the same result changes nothing but the PR text.
+      # The commit is built with the git data API (signed by the app, no git credentials on disk): blob, tree on
+      # master's tree, commit with parent master. The ref then moves once, straight to that commit, so the PR head
+      # never equals master. The branch is only rewritten if it holds nothing but the app's own commits, and only
+      # if its docker-bake.hcl differs, so a rerun with the same result changes nothing but the PR text.
       - name: Open or update the PR
         if: steps.app-token.outcome == 'success'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT: ${{ steps.app-token.outputs.app-slug }}[bot]
           REPO: ${{ github.repository }}
           BASE: ${{ github.event.repository.default_branch }}
         run: |
           title=$(head -n1 "$RUNNER_TEMP/summary.md")
-          tail -n +3 "$RUNNER_TEMP/summary.md" > "$RUNNER_TEMP/body.md"
+          { tail -n +3 "$RUNNER_TEMP/summary.md"
+            printf '\n---\nThis text is rewritten by every run of the workflow; comment instead of editing it.\n'; } > "$RUNNER_TEMP/body.md"
+          master=$(git rev-parse HEAD)
 
-          if gh api "repos/$REPO/git/ref/heads/$BRANCH" --silent 2>/dev/null; then
+          exists=true
+          if ! err=$(gh api "repos/$REPO/git/ref/heads/$BRANCH" --silent 2>&1); then
+            grep -q "HTTP 404" <<< "$err" || { echo "$err" >&2; exit 1; }
+            exists=false
+          fi
+
+          write=true
+          if [ "$exists" = true ]; then
             gh api "repos/$REPO/contents/docker-bake.hcl?ref=$BRANCH" --jq .content | base64 -d > "$RUNNER_TEMP/branch.hcl"
             if cmp -s "$RUNNER_TEMP/branch.hcl" docker-bake.hcl; then
               echo "$BRANCH already has this docker-bake.hcl"
+              write=false
             else
-              gh api -X PATCH "repos/$REPO/git/refs/heads/$BRANCH" -f sha="$(git rev-parse HEAD)" -F force=true --silent
-              update=true
+              others=$(gh api "repos/$REPO/compare/$master...$BRANCH" \
+                | jq -r --arg bot "$BOT" '[.commits[] | select(.author.login != $bot) | .sha[:7]] | join(" ")')
+              if [ -n "$others" ]; then
+                echo "::error::$BRANCH has commits not made by $BOT ($others). Not touching it: merge or close its PR and delete the branch, then rerun."
+                exit 1
+              fi
             fi
-          else
-            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$(git rev-parse HEAD)" --silent
-            update=true
           fi
-          if [ "${update:-}" = true ]; then
-            gh api -X PUT "repos/$REPO/contents/docker-bake.hcl" -f branch="$BRANCH" -f message="$title" \
-              -f sha="$(git rev-parse HEAD:docker-bake.hcl)" -f content="$(base64 -w0 docker-bake.hcl)" --silent
+
+          if [ "$write" = true ]; then
+            blob=$(jq -n --rawfile c docker-bake.hcl '{content: $c, encoding: "utf-8"}' | gh api "repos/$REPO/git/blobs" --input - --jq .sha)
+            tree=$(jq -n --arg base "$(git rev-parse "HEAD^{tree}")" --arg blob "$blob" \
+              '{base_tree: $base, tree: [{path: "docker-bake.hcl", mode: "100644", type: "blob", sha: $blob}]}' \
+              | gh api "repos/$REPO/git/trees" --input - --jq .sha)
+            commit=$(jq -n --arg m "$title" --arg t "$tree" --arg p "$master" '{message: $m, tree: $t, parents: [$p]}' \
+              | gh api "repos/$REPO/git/commits" --input - --jq .sha)
+            if [ "$exists" = true ]; then
+              gh api -X PATCH "repos/$REPO/git/refs/heads/$BRANCH" -f sha="$commit" -F force=true --silent
+            else
+              gh api "repos/$REPO/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$commit" --silent
+            fi
           fi
 
           pr=$(gh pr list -R "$REPO" --head "$BRANCH" --base "$BASE" --state open --json number --jq '.[0].number // empty')

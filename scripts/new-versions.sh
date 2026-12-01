@@ -70,11 +70,18 @@ for stack in php node; do
 
   keep=("${rows[@]}")
   while IFS=$'\t' read -r cycle released eol latest lts; do
-    [[ "$released" =~ $date_re ]] || die "$stack $cycle: releaseDate is '$released'"
-    [[ "$eol" =~ $date_re || "$eol" == true || "$eol" == false ]] || die "$stack $cycle: eol is '$eol'"
-    past=false; { [ "$eol" = true ] || { [ "$eol" != false ] && [[ "$eol" < "$today" ]]; }; } && past=true
+    # Fields are validated only for rows in the bake file and lines that could be added, so a malformed
+    # entry of an ancient line (e.g. node 0.8) can't stop the run
+    in_bake=false; [[ " ${lines[*]} " == *" $cycle "* ]] && in_bake=true
+    [ "$in_bake" = true ] || [[ "$cycle" =~ $line_re ]] || continue
+    past=false
+    if [ "$eol" = true ] || { [[ "$eol" =~ $date_re ]] && [[ "$eol" < "$today" ]]; }; then
+      past=true
+    else
+      [[ "$eol" =~ $date_re || "$eol" == false ]] || die "$stack $cycle: eol is '$eol'"
+    fi
 
-    if [[ " ${lines[*]} " == *" $cycle "* ]]; then
+    if [ "$in_bake" = true ]; then
       if [ "$past" = true ]; then
         mapfile -t keep < <(printf '%s\n' "${keep[@]}" | grep -vF "line = \"$cycle\"," || true)
         removed+=("$name $cycle")
@@ -85,13 +92,14 @@ for stack in php node; do
       continue
     fi
 
-    # Missing line: released, not EOL, Node also LTS
-    [[ ! "$released" > "$today" ]] || continue
+    # Missing line: not EOL, released, Node also LTS
     [ "$past" = false ] || continue
+    [[ "$released" =~ $date_re ]] || die "$stack $cycle: releaseDate is '$released'"
+    [[ ! "$released" > "$today" ]] || continue
     if [ "$stack" = node ]; then
+      [[ "$lts" =~ $date_re || "$lts" == true || "$lts" == false ]] || die "node $cycle: lts is '$lts'"
       [[ "$lts" == true || ( "$lts" =~ $date_re && ! "$lts" > "$today" ) ]] || continue
     fi
-    [[ "$cycle" =~ $line_re ]] || die "$stack cycle '$cycle' is not a line"
     [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$latest" == "$cycle".* ]] || die "$stack $cycle: latest is '$latest'"
 
     tag="$latest$suffix" rc=0

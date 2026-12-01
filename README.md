@@ -92,6 +92,7 @@ Renovate itself once `pr` and `renovate-guard` are green, then released ([design
 - Lines that reach end of life within 90 days are listed in the PR text.
 
 The changes go into one PR from `feature/new-lines`, opened by the Renovate App. It always needs a review, because it is not a pure bump.
+If someone pushes to that branch, the workflow stops touching it (and fails) until the PR is merged or closed and the branch deleted.
 Run it by hand with "Run workflow" (tick `dryRun` to only see the result in the run summary), or locally with
 `scripts/new-versions.sh` (edits `docker-bake.hcl`; needs bash 5, GNU date, curl, jq). Self-test: `tests/new-versions/self-test.sh`.
 
