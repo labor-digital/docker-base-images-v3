@@ -47,6 +47,18 @@ jobs:
       - name: renovate-guard self-test
         run: tests/guard/self-test.sh
 
+      # The Trivy gate only fails on CVEs the published tag doesn't have, so an ignored CVE that was published once
+      # would never come back by itself. This makes every PR (Renovate's too) fail once an entry is past its date.
+      - name: Trivy ignore entries have a date and are not expired
+        run: |
+          entries=$(grep -cE '^[[:space:]]*- id:' .trivyignore.yaml || true)
+          dates=$(grep -E '^[[:space:]]*expired_at:' .trivyignore.yaml | awk '{print $2}')
+          [ "$entries" -eq "$(grep -c . <<< "$dates" || true)" ] || { echo "::error::every .trivyignore.yaml entry needs expired_at"; exit 1; }
+          today=$(date -u +%F)
+          expired=$(awk -v t="$today" '$1 < t' <<< "$dates")
+          [ -z "$expired" ] || { echo "::error::.trivyignore.yaml has expired entries ($expired): re-evaluate them"; exit 1; }
+          echo "$entries entr(y/ies), none expired"
+
   targets:
     runs-on: ubuntu-24.04
     outputs:

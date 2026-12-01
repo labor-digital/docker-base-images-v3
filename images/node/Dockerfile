@@ -35,7 +35,7 @@ RUN --mount=type=bind,from=shared-build,target=/tmp/shared-build /tmp/shared-bui
 COPY --from=shared / /
 COPY rootfs/ /
 
-RUN chmod +x /opt/*.sh \
+RUN chmod +x /opt/*.sh /root/bashrc-stack.sh \
     && . /root/.bashrc \
     && ensure_dir /var/www/html_data \
     && ensure_dir /var/www/html \

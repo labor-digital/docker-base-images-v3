@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "Keeps every pinned dependency of this repo current.",
-    "Auto lane: upstream php/node patch or digest updates in docker-bake.hcl merge without review once pr and",
+    "Auto lane: upstream updates inside a line in docker-bake.hcl (PHP patch/digest, Node minor/patch/digest) merge without review once pr and",
     "renovate-guard are green. Everything else waits for a human. See .design-log/001-v3-architecture.md section 4.1."
   ],
   "extends": [

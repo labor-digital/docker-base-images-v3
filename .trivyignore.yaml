@@ -1,5 +1,5 @@
 # The only way past the Trivy gate (decision D9): one entry per finding, as narrow as possible,
-# with the reason and an expiry date. When it expires, the gate fails again and the entry is re-evaluated.
+# with the reason and an expiry date. When it expires, the lint job of every PR fails until the entry is re-evaluated.
 vulnerabilities:
   - id: CVE-2026-137199
     # Only npm's own bundled copy; a cross-spawn that a project installs is still reported.

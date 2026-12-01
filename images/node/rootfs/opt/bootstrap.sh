@@ -6,6 +6,10 @@ source /root/.bashrc
 # Read environment if possible
 source /opt/readEnv.sh
 
+# Initialize volume directory permissions (the app runs as node and must be able to write there)
+ensure_perms /var/www/html_data
+ensure_perms /var/www/logs
+
 # Used as a hook to run the bootstrap script of our dev container
 if [ -f "/opt/dev/bootstrap.sh" ]; then
   source /opt/dev/bootstrap.sh

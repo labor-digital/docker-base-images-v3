@@ -12,11 +12,11 @@ IMAGE="${1:?image ref}"
 STAGE="${2:?base|dev}"
 EXPECTED_VERSION="${3:?expected version, e.g. 8.4.28}"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TAG="${IMAGE##*:}"
-STACK="${TAG%%[-0-9.]*}"
+REF="${IMAGE%@*}"; REF="${REF##*/}"          # drop a digest and the registry/repo path
+STACK="${REF#*:}"; STACK="${STACK%%[-0-9.]*}"  # tag prefix: php-8.4.28 -> php, node22-dev -> node
 FAILURES=0
 
-[ -f "$REPO_ROOT/tests/smoke/$STACK.sh" ] || { echo "no smoke test for stack '$STACK' (from tag $TAG)" >&2; exit 1; }
+[ -f "$REPO_ROOT/tests/smoke/$STACK.sh" ] || { echo "no smoke test for stack '$STACK' (from $IMAGE)" >&2; exit 1; }
 
 pass() { echo "  ok    $1"; }
 fail() { echo "  FAIL  $1" >&2; FAILURES=$((FAILURES + 1)); }
