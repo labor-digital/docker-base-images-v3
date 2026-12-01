@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # One Dockerfile for every PHP line. The line (upstream tag + digest) comes from docker-bake.hcl.
-# Always build through bake (docker buildx bake php84-base): it passes PHP_IMAGE and the "shared" context.
+# Always build through bake (docker buildx bake php84-base): it passes PHP_IMAGE, DOPPLER_VERSION and the shared contexts.
 ARG PHP_IMAGE
 
 FROM mlocati/php-extension-installer:2.13.4@sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de AS ext-installer
@@ -11,7 +11,8 @@ FROM composer:2.11.3@sha256:4e5f671c4a5784b422c20fcb993a38da96529438889dbce40be2
 # ===================================================
 FROM ${PHP_IMAGE} AS base
 
-ARG DOPPLER_VERSION=3.77.1
+# Pinned in docker-bake.hcl, like every other version
+ARG DOPPLER_VERSION
 
 LABEL org.opencontainers.image.vendor="LABOR.digital" \
       org.opencontainers.image.source="https://github.com/labor-digital/docker-base-images-v3" \
@@ -30,21 +31,8 @@ ENV TERM=xterm \
 
 EXPOSE 80 443
 
-# Locales (en_US, de_DE, C.UTF-8), timezone and the Doppler CLI from its signed apt repository
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl gnupg locales openssl \
-    && sed -i -E 's/^# *(en_US.UTF-8|de_DE.UTF-8) UTF-8/\1 UTF-8/' /etc/locale.gen \
-    && locale-gen \
-    && ln -sf /usr/share/zoneinfo/Europe/Berlin /etc/localtime \
-    && echo "Europe/Berlin" > /etc/timezone \
-    && curl -fsSL --retry 3 --proto "=https" 'https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key' \
-       | gpg --dearmor -o /usr/share/keyrings/doppler-archive-keyring.gpg \
-    && echo "deb [signed-by=/usr/share/keyrings/doppler-archive-keyring.gpg] https://packages.doppler.com/public/cli/deb/debian any-version main" \
-       > /etc/apt/sources.list.d/doppler-cli.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends "doppler=${DOPPLER_VERSION}" \
-    && apt-get purge -y --auto-remove gnupg \
-    && rm -rf /var/lib/apt/lists/*
+# Locales, timezone and Doppler (shared with every stack); openssl generates the per-container certificate
+RUN --mount=type=bind,from=shared-build,target=/tmp/shared-build /tmp/shared-build/install-base.sh openssl
 
 # PHP extensions: the single list lives in extensions.txt (also asserted by tests/smoke.sh)
 COPY --from=ext-installer /usr/bin/install-php-extensions /usr/local/bin/
@@ -80,6 +68,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer /usr/bin/composer /usr/local/bin/composer.phar
+# "shared-dev" is a bake named context (shared/rootfs-dev), copied whole like "shared"
+# hadolint ignore=DL3022,DL3067
+COPY --from=shared-dev / /
 COPY rootfs-dev/ /
 
 # Apache on Apple Silicon (qemu/rosetta) needs the posixsem mutex

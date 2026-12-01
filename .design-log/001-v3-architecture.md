@@ -1,8 +1,20 @@
 # docker-base-images-v3 — Plan
 
-Status: accepted, phases 1–3 merged, phase 3b in review · Date: 2026-11-26 · Replaces: `labor-digital/docker-base-images-v2`
+Status: accepted, phases 1–3b done, phase 4 in review · Date: 2026-11-26 · Replaces: `labor-digital/docker-base-images-v2`
 
 ## Implementation log
+
+**2026-12-01, phase 3b accepted:** Renovate opened #9 (new digest of `php:8.2.36-apache`). `renovate-guard` and `pr` went green, and Renovate merged it with its review bypass, without any approval (`e1ed687`). The release ran, and #11 "Auto lane releases" got the entry. Setup needed on the way: the org secrets `RENOVATE_APP_*` had to be shared with this repo, the client id is a secret (#7), and the app had to be installed on the repo.
+
+**2026-12-01, phase 4 (Node images):**
+- **Lines 22 and 24 only.** Node 26 is LTS (since 2026-10-28) but **left out on purpose**: phase 6's `new-versions` workflow must add it on its own, which is its acceptance test. Do not add it by hand.
+- **Debian 13 (`-trixie-slim`), not bookworm as in §4.1:** the official `php:*-apache` images are trixie (`php:8.4.28-apache` = `-apache-trixie`), so both stacks share the same OS, locales and Doppler packages.
+- **`line` replaces `minor` in the bake rows.** A PHP line is a minor (`8.4`), a Node line is an LTS major (`22`). Node's own minor releases (`22.23` → `22.24`) are normal updates inside the line, so Renovate allows them for `node` and the auto lane accepts them (guard: version must start with `<line>.`, same variant, not lower). Node majors stay disabled.
+- **The app runs as `node`,** as in v2 (v2's `.bashrc` wrapped `npm` with `sudo -u node`). Production has no sudo, so bootstrap uses `runuser -u node`; hooks still run as root (Factory frontends write `/etc/hosts`). The smoke test asserts the user.
+- **Deduplicated:** `build.sh` → `shared/rootfs`, `prepare-build-env.sh` → `shared/rootfs-dev` (new bake context `shared-dev`), the locale/timezone/Doppler install → `shared/build/install-base.sh` (bind-mounted, not in the image). The Doppler version moved from both Dockerfiles into `docker-bake.hcl`, so every version is now written there; Renovate tracks it there.
+- **Dropped from Node production compared with v2:** `sudo`, `vim`, `nano`, `zip`, `libcurl4-gnutls-dev`, `libzip-dev`, and the no-op `ensure_dir "$APACHE_WEBROOT"`. The Factory console calls `sudo` and `zip` at runtime on `node22`; it has to install them itself when it migrates (phase 8).
+- **Dev:** `git`, `sudo`, `vim`, `nano`, `nodemon` and `npm-check-updates` (pinned, Renovate-tracked), the `npm`/`n`/`ncu` wrappers from v2. A mounted `/var/cert/ca.crt` is trusted, also by Node (`NODE_EXTRA_CA_CERTS`).
+- **For phase 0:** the Node projects load the `labor.systems` key from the npm package `@labor-digital/ssl-certs` (Nuxt `https`, Factory console `server.js`), not from the image. Rotating the key therefore also needs a new release of that package and an update in those projects.
 
 **2026-11-27, phase 3b (auto lane):**
 - **Guard decides on the diff, not the author.** `scripts/renovate-guard.sh` passes any PR whose only change is version rows in `docker-bake.hcl` (same image, same minor, same variant, patch not lower) with digests that Docker Hub serves right now. A human PR with such a diff also passes the guard; the review ruleset still requires a review for humans. Otherwise the guard needs an approval from a person with write access, other than the author, on the PR's current head commit (each reviewer's latest decisive review counts).
