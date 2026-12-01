@@ -55,7 +55,7 @@ target "php" {
   ]
 }
 
-# Node 26 (LTS) is left out on purpose until phase 6: the new-versions workflow must add it on its own (.design-log/001).
+# New lines (PHP and Node) are added, and lines past EOL removed, by .github/workflows/new-versions.yml (.design-log/001 §4.2).
 target "node" {
   inherits = ["_common"]
   name     = "node${v.line}-${stage}"
