@@ -59,11 +59,14 @@ DOCKER_BASE_TAG=php84
 
 `boilerplates/` holds one project template per stack for `lab init`: `PHP`, `PHP - no mysql` and `Node`.
 The version is `DOCKER_BASE_TAG` in the template's `.env.template` and defaults to the newest line (`php85`, `node24`);
-change it there (and `src/composer.json` for PHP) to start on an older line. lab-cli still defaults to v2, so pass the repository:
+change it there (and `src/composer.json` for PHP) to start on an older line. lab-cli still defaults to v2, so choose v3:
 
 ```bash
-lab init --repository https://github.com/labor-digital/docker-base-images-v3.git --boilerplate "PHP"
+lab init --base v3 --boilerplate "PHP"
 ```
+
+The PHP boilerplates also have a `.dockerrc` (successor of `.phprc`): projects read the exact image from it. It must name
+the same image as `DOCKER_BASE_IMAGE:DOCKER_BASE_TAG` in `.env.template`; `pr.yml` checks that, so change both together.
 
 No certificate is needed: the container generates a self-signed one. To use your own (e.g. mkcert), uncomment the
 `/var/cert` mounts in `docker-compose.yml`. `tests/boilerplate.sh <dev-image>` starts `boilerplates/php` with compose and
