@@ -3,6 +3,9 @@
 All setup.
 Start coding in src/
 
+The app listens on port 8000, which docker-compose.yml publishes as http://APP_DOMAIN (port 80). There is no HTTPS:
+if your app serves HTTPS itself, publish its port in docker-compose.yml (e.g. "${APP_IP}:443:443").
+
 
 # Infrastructure:
 

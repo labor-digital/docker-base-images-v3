@@ -10,7 +10,6 @@ services:
       - import
     ports:
       - "${APP_IP}:80:8000"
-      - "${APP_IP}:443:443"
     env_file:
       - .env
     environment:

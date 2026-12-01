@@ -3,8 +3,6 @@
     "replaceProjectNameIn": [
         ".env.template",
         "README.md",
-        "src/composer.json",
-        "src/package.json",
-        "src/webroot/index.php"
+        "src/package.json"
     ]
 }

@@ -33,8 +33,8 @@ ARG DOCKER_BASE_TAG
 # ===================================================
 FROM ${DOCKER_BASE_IMAGE}:${DOCKER_BASE_TAG}
 
-# You can pass the apache webroot as a build argument -> otherwise we will use /var/www/html as a default
-ARG APACHE_WEBROOT
+# You can pass the apache webroot as a build argument -> otherwise we will use /var/www/html/webroot (as in .env.template)
+ARG APACHE_WEBROOT=/var/www/html/webroot
 
 # @todo Add your maintainer here!
 MAINTAINER LABOR.digital <info@labor.digital>

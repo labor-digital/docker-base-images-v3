@@ -5,6 +5,7 @@
         "README.md",
         "src/composer.json",
         "src/package.json",
-        "src/webroot/index.php"
+        "src/webroot/index.php",
+        "tests/.env"
     ]
 }
