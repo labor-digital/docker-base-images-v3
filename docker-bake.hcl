@@ -62,7 +62,7 @@ target "node" {
   matrix = {
     v = [
       { line = "22", image = "node", tag = "22.23.5-trixie-slim", digest = "sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6" },
-      { line = "24", image = "node", tag = "24.22.3-trixie-slim", digest = "sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4" },
+      { line = "24", image = "node", tag = "24.23.0-trixie-slim", digest = "sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143" },
     ]
     stage = ["base", "dev"]
   }
