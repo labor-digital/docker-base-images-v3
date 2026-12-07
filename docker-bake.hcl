@@ -41,6 +41,7 @@ target "php" {
       { line = "8.3", image = "php", tag = "8.3.37-apache", digest = "sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd" },
       { line = "8.4", image = "php", tag = "8.4.28-apache", digest = "sha256:95c1a1dfaaffef4bcfee563838c50620457a3c00196c4bf5ddb66934d707fea2" },
       { line = "8.5", image = "php", tag = "8.5.13-apache", digest = "sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1" },
+      { line = "8.6", image = "php", tag = "8.6.0-apache", digest = "sha256:17e914da4f48db2a395f3a9e69206cd311b2d8dfdebc802477a31a69a246ecff" },
     ]
     stage = ["base", "dev"]
   }
@@ -63,6 +64,7 @@ target "node" {
     v = [
       { line = "22", image = "node", tag = "22.23.5-trixie-slim", digest = "sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6" },
       { line = "24", image = "node", tag = "24.22.3-trixie-slim", digest = "sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4" },
+      { line = "26", image = "node", tag = "26.14.0-trixie-slim", digest = "sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389" },
     ]
     stage = ["base", "dev"]
   }
