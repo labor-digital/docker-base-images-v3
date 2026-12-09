@@ -100,6 +100,20 @@ Renovate itself once `pr` and `renovate-guard` are green, then released ([design
 - **Trivy** in `pr.yml` fails only on a fixable CRITICAL that the published tag of that line does not already have.
 - Every auto-merged release is logged on the open issue labelled `auto-lane`. Skim it weekly.
 
+### New lines and end of life
+
+`new-versions.yml` runs `scripts/new-versions.sh` every Monday ([design log §4.2](.design-log/001-v3-architecture.md)). Data comes from endoflife.date.
+
+- It **adds a line** that is released (Node: also LTS), not end of life, missing from `docker-bake.hcl`, and whose official image is on Docker Hub.
+- It **removes the row of a line past end of life**. The line is then no longer built; its published tags stay.
+- Lines that reach end of life within 90 days are listed in the PR text.
+
+The changes go into one PR from `feature/new-lines`, opened by the Renovate App. It always needs a review, because it is not a pure bump.
+While the PR is open, new results are added as commits on top (the branch may be behind master: use "Update branch").
+If anyone else has commits on that branch, a run with a different result fails instead of touching it, until the PR is merged or closed.
+Run it by hand with "Run workflow" (tick `dryRun` to only see the result in the run summary), or locally with
+`scripts/new-versions.sh` (edits `docker-bake.hcl`; needs bash 5, GNU date, curl, jq). Self-test: `tests/new-versions/self-test.sh`.
+
 ### Rollback
 
 Point a moving tag back to an earlier immutable tag. The digest stays the same, so the signature stays valid:

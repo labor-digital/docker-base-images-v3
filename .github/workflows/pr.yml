@@ -47,6 +47,9 @@ jobs:
       - name: renovate-guard self-test
         run: tests/guard/self-test.sh
 
+      - name: new-versions self-test
+        run: tests/new-versions/self-test.sh
+
       # The Trivy gate only fails on CVEs the published tag doesn't have, so an ignored CVE that was published once
       # would never come back by itself. This makes every PR (Renovate's too) fail once an entry is past its date.
       - name: Trivy ignore entries have a date and are not expired
