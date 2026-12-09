@@ -72,7 +72,7 @@ expect() { local name="$1" want="$2"; shift 2; if "$@" 2>/dev/null | grep -qF "$
 expect "http://127.0.0.1/test.php answers OK" "OK" curl -fsS --max-time 10 http://127.0.0.1/test.php
 expect "https://127.0.0.1/ serves the boilerplate (self-signed cert)" "Hello World" curl -fsSk --max-time 10 https://127.0.0.1/
 expect "the certificate was generated in the container" "CN=localhost" \
-  bash -c 'openssl s_client -connect 127.0.0.1:443 -servername localhost < /dev/null 2>/dev/null | openssl x509 -noout -subject'
+  bash -c 'openssl s_client -connect 127.0.0.1:443 -servername localhost < /dev/null 2>/dev/null | openssl x509 -noout -subject -nameopt RFC2253'
 # opt/development.sh is mounted to /opt/project/ and runs composer install at boot
 if [ -f "$APP/src/vendor/autoload.php" ]; then pass "dev hook ran (composer install)"; else fail "dev hook ran (composer install)"; fi
 
