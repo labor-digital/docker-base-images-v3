@@ -26,6 +26,9 @@ jq -r '.replaceProjectNameIn[]' "$APP/lab.boilerplate.json" | while read -r f; d
   [ ! -f "$APP/$f" ] || NAME="$NAME" perl -pi -e 's/§PROJECT_(SHORT_)?NAME§|\{\{PROJECT_(SHORT_)?NAME\}\}/$ENV{NAME}/g' "$APP/$f"
 done
 mkdir "$WORK/data" "$WORK/logs" "$WORK/import" "$WORK/ssh"
+# composer runs as www-data. Docker Desktop (macOS) bind mounts ignore ownership; on a Linux runner the copy
+# belongs to the runner's uid, so www-data needs write access to write composer.lock and vendor/
+chmod -R a+rwX "$APP/src"
 : > "$APP/.env.app"
 tag="${IMAGE##*:}"
 values=(
