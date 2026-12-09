@@ -65,7 +65,9 @@ list_entries() {
   done <<< "$body"
 }
 keep_lines=$(list_entries KEEP_LINES)
-list_entries EOL_LINES > /dev/null
+eol_lines=$(list_entries EOL_LINES)
+# LISTS_ONLY=1 only validates both lists: pr.yml runs it on the real file, so a malformed KEEP_LINES edit fails the PR
+[ -z "${LISTS_ONLY:-}" ] || exit 0
 
 stacks="${STACK:-php node}"
 [[ "$stacks" =~ ^(php|node|php\ node)$ ]] || die "STACK must be php or node"
@@ -150,8 +152,14 @@ for stack in $stacks; do
 done
 
 # Removed lines are recorded in EOL_LINES (appended before the list's closing bracket)
-if [ "${#removed[@]}" -gt 0 ]; then
-  entries=$(printf '    "%s",\n' "${removed[@]}" | tr '[:upper:]' '[:lower:]')
+# A line already listed (its row was re-added by hand) is not listed twice
+entries=""
+for r in "${removed[@]}"; do
+  r=$(tr '[:upper:]' '[:lower:]' <<< "$r")
+  grep -qxF "$r" <<< "$eol_lines" || entries+="    \"$r\","$'\n'
+done
+if [ -n "$entries" ]; then
+  entries=${entries%$'\n'}
   new_bake=$(awk -v h='variable "EOL_LINES" {' -v e="$entries" '$0 == h {s = 1}
     s == 1 && /^[[:space:]]*\][[:space:]]*$/ {print e; s = 0} {print}' <<< "$new_bake")
 fi

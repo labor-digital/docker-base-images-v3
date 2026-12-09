@@ -89,7 +89,7 @@ Renovate itself once `pr` and `renovate-guard` are green, then released ([design
 
 - It **adds a line** that is released (Node: also LTS), not end of life, missing from `docker-bake.hcl`, and whose official image is on Docker Hub.
 - It **removes the row of a line past end of life** and records it in `EOL_LINES` (in `docker-bake.hcl`). The line is then no longer built; its published tags stay.
-  To keep building a line past end of life (e.g. a project still needs fixes), add it to `KEEP_LINES` by hand (`"php 8.2",`, one entry per line); the PR text then lists it as kept.
+  To keep building a line past end of life (e.g. a project still needs fixes), add it to `KEEP_LINES` by hand (`"php 8.2",`, one entry per line); the PR text then lists it as kept. That only works while the row exists: after a removal is merged, restore the row by hand and take the line out of `EOL_LINES`.
 - Lines that reach end of life within 90 days are listed in the PR text.
 
 The changes go into one PR per stack, from `feature/new-lines-php` and `feature/new-lines-node`, opened by the Renovate App. It always needs a review, because it is not a pure bump.

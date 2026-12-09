@@ -1,0 +1,3 @@
+feat(php): drop PHP 8.1 (EOL)
+- PHP 8.1
+- PHP 8.2 reaches end of life on 2026-12-31. After that, this workflow removes its row unless it is in KEEP_LINES.

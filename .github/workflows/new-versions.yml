@@ -61,7 +61,7 @@ jobs:
       # The default GITHUB_TOKEN can't be used: PRs it creates don't trigger workflows, so pr.yml would never run.
       - name: Generate app token
         id: app-token
-        if: steps.check.outputs.changed == 'true' && !inputs.dryRun
+        if: ${{ !inputs.dryRun }}
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.RENOVATE_APP_CLIENT_ID || secrets.RENOVATE_APP_CLIENT_ID }}
@@ -73,15 +73,22 @@ jobs:
       # `workflows` permission, so the branch never moves across master's history (GitHub would count that as
       # updating workflows): without an open PR it is deleted and recreated as master + one commit; with an open
       # PR one commit is added on top of the branch (fast-forward), and only if the branch holds nothing but the
-      # app's own commits. A rerun with the same result changes nothing but the PR text.
-      - name: Open or update the PR
+      # app's own commits. A rerun with the same result changes nothing but the PR text. If master already matches
+      # the result (e.g. the line was put in KEEP_LINES), an open PR is stale and is closed.
+      - name: Open, update or close the PR
         if: steps.app-token.outcome == 'success'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           BOT: ${{ steps.app-token.outputs.app-slug }}[bot]
           REPO: ${{ github.repository }}
           BASE: ${{ github.event.repository.default_branch }}
+          CHANGED: ${{ steps.check.outputs.changed }}
         run: |
+          if [ "$CHANGED" != true ]; then
+            pr=$(gh pr list -R "$REPO" --head "$BRANCH" --base "$BASE" --state open --json number --jq '.[0].number // empty')
+            [ -z "$pr" ] || gh pr close "$pr" -R "$REPO" --comment "$BASE already matches what new-versions.yml computes, so this PR is no longer needed."
+            exit 0
+          fi
           title=$(head -n1 "$RUNNER_TEMP/summary.md")
           { tail -n +3 "$RUNNER_TEMP/summary.md"
             printf '\n---\nThis text is rewritten by every run of the workflow; comment instead of editing it.\n'
