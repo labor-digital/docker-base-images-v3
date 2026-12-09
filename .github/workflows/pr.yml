@@ -66,6 +66,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       list: ${{ steps.list.outputs.list }}
+      boilerplate: ${{ steps.boilerplate.outputs.target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,6 +83,24 @@ jobs:
           }]')
           echo "$list" | jq .
           echo "list=$list" >> "$GITHUB_OUTPUT"
+      # The boilerplate test runs on the dev image of the line boilerplates/php uses. That line must be supported and
+      # floating (php85); moving the boilerplate to a newer line is a deliberate human change (D3).
+      # Projects read the exact image from .dockerrc, so it must name the same image as .env.template.
+      - name: Boilerplate test target
+        id: boilerplate
+        env:
+          LIST: ${{ steps.list.outputs.list }}
+        run: |
+          tag=$(sed -n 's/^DOCKER_BASE_TAG=//p' boilerplates/php/.env.template)
+          if [[ ! "$tag" =~ ^php[0-9]+$ ]] || ! jq -e --arg t "$tag-dev" 'any(.[]; .name == $t)' <<< "$LIST" > /dev/null; then
+            echo "::error::boilerplates/php/.env.template: DOCKER_BASE_TAG=$tag is not a supported floating PHP line (e.g. php85)"; exit 1
+          fi
+          for d in boilerplates/php boilerplates/php-no-mysql; do
+            env_image="$(sed -n 's/^DOCKER_BASE_IMAGE=//p' "$d/.env.template"):$(sed -n 's/^DOCKER_BASE_TAG=//p' "$d/.env.template")"
+            rc_image=$(tr -d '\r\n' < "$d/.dockerrc")
+            [ "$rc_image" = "$env_image" ] || { echo "::error::$d/.dockerrc ($rc_image) does not match .env.template ($env_image)"; exit 1; }
+          done
+          echo "target=$tag-dev" >> "$GITHUB_OUTPUT"
 
   build:
     needs: [lint, targets]
@@ -119,6 +138,10 @@ jobs:
 
       - name: Smoke test
         run: tests/smoke.sh "$IMAGE_REF" "$STAGE" "$VERSION"
+
+      - name: Boilerplate test (boilerplates/php)
+        if: matrix.name == needs.targets.outputs.boilerplate
+        run: tests/boilerplate.sh "$IMAGE_REF"
 
       # Fails only on a fixable CRITICAL that the currently published tag of this line does not already have
       # (D9). Otherwise one old upstream CVE without a fix would block every security update behind it.

@@ -1,0 +1,26 @@
+{
+	"name": "labor-digital/{{PROJECT_NAME}}",
+	"description": "LABOR App Boilerplate",
+	"homepage": "https://www.labor.digital",
+	"type": "project",
+	"license": "Apache-2.0",
+	"authors": [
+		{
+			"name": "LABOR.digital",
+			"email": "info@labor.digital",
+			"homepage": "https://www.labor.digital"
+		}
+	],
+	"require": {
+		"php": "~8.5.0"
+	},
+	"require-dev": {
+	},
+	"config": {
+		"platform": {
+			"php": "8.5"
+		},
+		"platform-check": true,
+		"sort-packages": true
+	}
+}

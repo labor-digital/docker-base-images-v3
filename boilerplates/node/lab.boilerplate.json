@@ -1,0 +1,8 @@
+{
+    "name": "Node",
+    "replaceProjectNameIn": [
+        ".env.template",
+        "README.md",
+        "src/package.json"
+    ]
+}
