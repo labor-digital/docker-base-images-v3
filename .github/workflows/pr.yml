@@ -44,11 +44,15 @@ jobs:
             rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
             -color
 
-      - name: renovate-guard self-test
-        run: tests/guard/self-test.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
 
-      - name: new-versions self-test
-        run: tests/new-versions/self-test.sh
+      - name: Type check and tests of the CI code
+        run: |
+          npm ci --ignore-scripts
+          npm run lint
+          npm test
 
       # The Trivy gate only fails on CVEs the published tag doesn't have, so an ignored CVE that was published once
       # would never come back by itself. This makes every PR (Renovate's too) fail once an entry is past its date.
@@ -117,6 +121,10 @@ jobs:
             *.cache-from=type=gha,scope=${{ matrix.name }}-amd64
             *.cache-to=type=gha,mode=max,scope=${{ matrix.name }}-amd64
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
       - name: Smoke test
         run: tests/smoke.sh "$IMAGE_REF" "$STAGE" "$VERSION"
 
@@ -135,7 +143,7 @@ jobs:
               | jq -r '[.Results[]?.Vulnerabilities[]? | "\(.VulnerabilityID) \(.PkgName)"] | unique[]'
           }
           scan "$IMAGE_REF" > /tmp/new.txt
-          rc=0; scripts/registry-digest.sh "$PUBLISHED" > /dev/null || rc=$?
+          rc=0; node ci/registry.ts "$PUBLISHED" > /dev/null || rc=$?
           case "$rc" in
             0) scan --image-src remote --platform linux/amd64 "$PUBLISHED" > /tmp/published.txt ;;
             2) echo "$PUBLISHED is not published yet, every fixable CRITICAL counts"; : > /tmp/published.txt ;;

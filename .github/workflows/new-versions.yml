@@ -1,7 +1,6 @@
-# New PHP and Node lines (.design-log/001 §4.2): weekly, scripts/new-versions.sh decides from endoflife.date and
-# Docker Hub. If docker-bake.hcl changes, one PR from a fixed branch is opened or updated through the Renovate App
-# (so pr.yml and renovate-guard run on it). Adding or removing a line is never a pure bump, so it always needs a review.
-# Never pushes to master.
+# Weekly: adds new PHP and Node lines and removes lines past end of life (ci/new-versions.ts).
+# One PR per stack, opened through the Renovate App so pr.yml and renovate-guard run on it.
+# Adding or removing a line always needs a review. Never pushes to master.
 name: New versions
 
 on:
@@ -20,42 +19,30 @@ concurrency:
 
 permissions: {}
 
-# Explicit shell: GitHub then runs bash with -eo pipefail (without it, only -e, and a failing command before a pipe is ignored)
-defaults:
-  run:
-    shell: bash
-
 jobs:
   new-versions:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [php, node]
+    name: new-versions (${{ matrix.stack }})
     permissions:
       contents: read
-    env:
-      # Company rule: only feature/*, bugfix/*, hotfix/*, renovate/* branches get PR builds. Not renovate/*:
-      # Renovate prunes branches under its own prefix.
-      BRANCH: feature/new-lines
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      - name: Check endoflife.date and Docker Hub
-        id: check
-        run: |
-          scripts/new-versions.sh > "$RUNNER_TEMP/summary.md"
-          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
-          if git diff --quiet -- docker-bake.hcl; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            git diff -- docker-bake.hcl
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
 
-      # The default GITHUB_TOKEN can't be used: PRs it creates don't trigger workflows, so pr.yml would never run.
+      # Not the default GITHUB_TOKEN: PRs it creates don't trigger workflows, so pr.yml would never run
       - name: Generate app token
         id: app-token
-        if: steps.check.outputs.changed == 'true' && !inputs.dryRun
+        if: ${{ !inputs.dryRun }}
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.RENOVATE_APP_CLIENT_ID || secrets.RENOVATE_APP_CLIENT_ID }}
@@ -63,65 +50,10 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      # Commits are built with the git data API (signed by the app, no git credentials on disk). The app has no
-      # `workflows` permission, so the branch never moves across master's history (GitHub would count that as
-      # updating workflows): without an open PR it is deleted and recreated as master + one commit; with an open
-      # PR one commit is added on top of the branch (fast-forward), and only if the branch holds nothing but the
-      # app's own commits. A rerun with the same result changes nothing but the PR text.
-      - name: Open or update the PR
-        if: steps.app-token.outcome == 'success'
+      # Without a token (dry run) it only prints what it would change
+      - name: Check endoflife.date and Docker Hub
         env:
+          STACK: ${{ matrix.stack }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           BOT: ${{ steps.app-token.outputs.app-slug }}[bot]
-          REPO: ${{ github.repository }}
-          BASE: ${{ github.event.repository.default_branch }}
-        run: |
-          title=$(head -n1 "$RUNNER_TEMP/summary.md")
-          { tail -n +3 "$RUNNER_TEMP/summary.md"
-            printf '\n---\nThis text is rewritten by every run of the workflow; comment instead of editing it.\n'
-            printf 'The branch may be behind %s: use "Update branch" before merging.\n' "$BASE"; } > "$RUNNER_TEMP/body.md"
-          master=$(git rev-parse HEAD)
-
-          # new_commit <parent> <parent tree>: that tree with docker-bake.hcl replaced by the new result
-          new_commit() {
-            local blob tree
-            blob=$(jq -n --rawfile c docker-bake.hcl '{content: $c, encoding: "utf-8"}' | gh api "repos/$REPO/git/blobs" --input - --jq .sha)
-            tree=$(jq -n --arg base "$2" --arg blob "$blob" \
-              '{base_tree: $base, tree: [{path: "docker-bake.hcl", mode: "100644", type: "blob", sha: $blob}]}' \
-              | gh api "repos/$REPO/git/trees" --input - --jq .sha)
-            jq -n --arg m "$title" --arg t "$tree" --arg p "$1" '{message: $m, tree: $t, parents: [$p]}' \
-              | gh api "repos/$REPO/git/commits" --input - --jq .sha
-          }
-
-          tip=""
-          if ! tip=$(gh api "repos/$REPO/git/ref/heads/$BRANCH" --jq .object.sha 2>"$RUNNER_TEMP/err"); then
-            grep -q "HTTP 404" "$RUNNER_TEMP/err" || { cat "$RUNNER_TEMP/err" >&2; exit 1; }
-            tip=""
-          fi
-          pr=$(gh pr list -R "$REPO" --head "$BRANCH" --base "$BASE" --state open --json number --jq '.[0].number // empty')
-
-          if [ -z "$pr" ]; then
-            # No open PR: start over from master (deleting a ref needs no workflows permission)
-            [ -z "$tip" ] || gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" --silent
-            commit=$(new_commit "$master" "$(git rev-parse "HEAD^{tree}")")
-            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$commit" --silent
-            gh pr create -R "$REPO" --base "$BASE" --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
-            exit 0
-          fi
-
-          [ -n "$tip" ] || { echo "::error::PR #$pr is open but $BRANCH does not exist"; exit 1; }
-          gh api "repos/$REPO/contents/docker-bake.hcl?ref=$tip" --jq .content | base64 -d > "$RUNNER_TEMP/branch.hcl"
-          if cmp -s "$RUNNER_TEMP/branch.hcl" docker-bake.hcl; then
-            echo "$BRANCH already has this docker-bake.hcl"
-          else
-            others=$(gh api "repos/$REPO/compare/$master...$tip" \
-              | jq -r --arg bot "$BOT" '[.commits[] | select(.author.login != $bot) | .sha[:7]] | join(" ")')
-            if [ -n "$others" ]; then
-              echo "::error::$BRANCH has commits not made by $BOT ($others). Not touching it: merge or close PR #$pr, then rerun."
-              exit 1
-            fi
-            commit=$(new_commit "$tip" "$(gh api "repos/$REPO/git/commits/$tip" --jq .tree.sha)")
-            # No force: a fast-forward, rejected if the branch moved meanwhile
-            gh api -X PATCH "repos/$REPO/git/refs/heads/$BRANCH" -f sha="$commit" -F force=false --silent
-          fi
-          gh pr edit "$pr" -R "$REPO" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+        run: node ci/new-versions.ts

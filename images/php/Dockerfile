@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# One Dockerfile for every PHP line. The line (upstream tag + digest) comes from docker-bake.hcl.
+# One Dockerfile for every PHP line. The line (upstream tag + digest) comes from docker-bake.json.
 # Always build through bake (docker buildx bake php84-base): it passes PHP_IMAGE, DOPPLER_VERSION and the shared contexts.
 ARG PHP_IMAGE
 
