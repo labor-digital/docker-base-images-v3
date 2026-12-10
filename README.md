@@ -19,7 +19,7 @@ Image: `labordigital/docker-base-images-v3`
 | `node-22.23.5` | exactly Node 22.23.5 | never once published |
 | `…-dev` (e.g. `node22-dev`) | same plus git, sudo, nodemon, npm-check-updates, `NODE_ENV=development` | as above |
 
-Supported lines are whatever [docker-bake.hcl](docker-bake.hcl) lists. Lines past upstream end of life are no longer built.
+Supported lines are whatever [docker-bake.json](docker-bake.json) lists. Lines past upstream end of life are no longer built.
 
 Every tag is published for `linux/amd64` and `linux/arm64`, with an SBOM, build provenance and a keyless cosign signature:
 
@@ -57,7 +57,8 @@ DOCKER_BASE_TAG=php84
 
 ## Working on this repo
 
-Requirements: Docker with buildx. Linters run from pinned images, so nothing else needs installing.
+Requirements: Docker with buildx. Linters run from pinned images. The CI code in `ci/` is TypeScript and needs Node 24 or newer:
+`npm ci`, `npm run lint`, `npm test`.
 
 ```bash
 docker buildx bake --print                    # what would be built
@@ -77,25 +78,26 @@ Upstream updates within a line (PHP patch, e.g. `8.4.28` → `8.4.29`; Node mino
 of the same tag) are merged by
 Renovate itself once `pr` and `renovate-guard` are green, then released ([design log §4.1](.design-log/001-v3-architecture.md)).
 
-- **`renovate-guard`** passes only for a diff that changes nothing but version rows in `docker-bake.hcl`,
-  within the same line, with digests that match Docker Hub right now (`scripts/renovate-guard.sh`, self-test in `tests/guard/`). Any other PR needs an
+- **`renovate-guard`** passes only for a PR that changes nothing but versions in `docker-bake.json`,
+  within the same line, with digests that match Docker Hub right now (`ci/renovate-guard.ts`). Any other PR needs an
   approval from someone with write access on its current commit.
 - **Trivy** in `pr.yml` fails only on a fixable CRITICAL that the published tag of that line does not already have.
 - Every auto-merged release is logged on the open issue labelled `auto-lane`. Skim it weekly.
 
 ### New lines and end of life
 
-`new-versions.yml` runs `scripts/new-versions.sh` every Monday ([design log §4.2](.design-log/001-v3-architecture.md)). Data comes from endoflife.date.
+`new-versions.yml` runs `ci/new-versions.ts` every Monday, once for PHP and once for Node. Data comes from endoflife.date.
 
-- It **adds a line** that is released (Node: also LTS), not end of life, missing from `docker-bake.hcl`, and whose official image is on Docker Hub.
-- It **removes the row of a line past end of life**. The line is then no longer built; its published tags stay.
+- It **adds a line** that is released (Node: also LTS), not end of life, missing from `docker-bake.json`, and whose official image is on Docker Hub.
+- It **removes a line past end of life** and adds it to `PHP_EOL_LINES` or `NODE_EOL_LINES`. The line is then no longer built; its published tags stay.
+  To keep building a line past end of life, add it to `PHP_KEEP_LINES` or `NODE_KEEP_LINES` (e.g. `"8.2"`).
 - Lines that reach end of life within 90 days are listed in the PR text.
 
-The changes go into one PR from `feature/new-lines`, opened by the Renovate App. It always needs a review, because it is not a pure bump.
+Each stack gets its own PR (`feature/new-lines-php`, `feature/new-lines-node`), opened by the Renovate App. It always needs a review.
 While the PR is open, new results are added as commits on top (the branch may be behind master: use "Update branch").
 If anyone else has commits on that branch, a run with a different result fails instead of touching it, until the PR is merged or closed.
 Run it by hand with "Run workflow" (tick `dryRun` to only see the result in the run summary), or locally with
-`scripts/new-versions.sh` (edits `docker-bake.hcl`; needs bash 5, GNU date, curl, jq). Self-test: `tests/new-versions/self-test.sh`.
+`STACK=php node ci/new-versions.ts` (prints the result, changes nothing).
 
 ### Rollback
 

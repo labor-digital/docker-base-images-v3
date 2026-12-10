@@ -2,8 +2,8 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "Keeps every pinned dependency of this repo current.",
-    "Auto lane: upstream updates inside a line in docker-bake.hcl (PHP patch/digest, Node minor/patch/digest) merge without review once pr and",
-    "renovate-guard are green. Everything else waits for a human. See .design-log/001-v3-architecture.md section 4.1."
+    "Auto lane: upstream updates inside a line in docker-bake.json (PHP patch/digest, Node minor/patch/digest) merge without review once pr and",
+    "renovate-guard are green. Everything else waits for a human."
   ],
   "extends": [
     "config:recommended",
@@ -12,14 +12,14 @@
     "helpers:pinGitHubActionDigests"
   ],
   "timezone": "Europe/Berlin",
-  "enabledManagers": ["dockerfile", "github-actions", "custom.regex"],
+  "enabledManagers": ["dockerfile", "github-actions", "npm", "custom.regex"],
   "customManagers": [
     {
-      "description": "Upstream base image of every line in docker-bake.hcl (one row per line).",
+      "description": "Upstream base image of every line in docker-bake.json (one row per line).",
       "customType": "regex",
-      "managerFilePatterns": ["/^docker-bake\\.hcl$/"],
+      "managerFilePatterns": ["/^docker-bake\\.json$/"],
       "matchStrings": [
-        "image = \"(?<depName>[^\"]+)\", tag = \"(?<currentValue>[^\"]+)\", digest = \"(?<currentDigest>sha256:[a-f0-9]{64})\""
+        "\"image\": \"(?<depName>[^\"]+)\", \"tag\": \"(?<currentValue>[^\"]+)\", \"digest\": \"(?<currentDigest>sha256:[a-f0-9]{64})\""
       ],
       "datasourceTemplate": "docker",
       "versioningTemplate": "docker"
@@ -52,22 +52,22 @@
   ],
   "packageRules": [
     {
-      "description": "A PHP line is a minor (8.4 stays 8.4). New lines come from scripts/new-versions.sh, not from Renovate.",
+      "description": "A PHP line is a minor (8.4 stays 8.4). New lines come from ci/new-versions.ts, not from Renovate.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["php"],
       "matchUpdateTypes": ["major", "minor"],
       "enabled": false
     },
     {
-      "description": "A Node line is an LTS major (22 stays 22, its minor releases are normal updates). New lines come from scripts/new-versions.sh.",
+      "description": "A Node line is an LTS major (22 stays 22, its minor releases are normal updates). New lines come from ci/new-versions.ts.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["node"],
       "matchUpdateTypes": ["major"],
       "enabled": false
     },
     {
-      "description": "Auto lane (.design-log/001 §4.1): every update the two rules above leave enabled. renovate-guard re-checks the diff and the registry digest; the master-review ruleset lets only this app skip the review, never the checks.",
-      "matchFileNames": ["docker-bake.hcl"],
+      "description": "Auto lane: every update the two rules above leave enabled. renovate-guard re-checks the change and the registry digest; the master-review ruleset lets only this app skip the review, never the checks.",
+      "matchFileNames": ["docker-bake.json"],
       "matchDatasources": ["docker"],
       "matchPackageNames": ["php", "node"],
       "matchUpdateTypes": ["minor", "patch", "digest"],

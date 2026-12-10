@@ -359,6 +359,7 @@ Until then, anyone can use that key to impersonate `*.labor.systems` to every LA
 | D8 | Who are the CODEOWNERS (at least 2 people)? | Team `@labor-digital/developer` |
 | D9 | Trivy gate: block on any fixable CRITICAL, or only on a regression against the published tag? | **Regression**, for both PRs and releases (§4.1). Otherwise one old upstream CVE blocks the security updates behind it. A documented `.trivyignore` entry (reason + expiry date) is the only bypass |
 | D10 | Should projects be rebuilt automatically when the base image gets a security update? Today a fix only reaches a project on its next deploy | Start with a weekly Bitbucket **scheduled pipeline** per project (build and deploy to staging), plus a Slack ping listing the projects whose production image is older than the newest base. Auto-deploying production is a separate decision per project |
+| D11 | Bash or something more readable for the CI logic? (IT lead, 2026-12) | **TypeScript** in `ci/`, run directly by Node 24, no runtime dependencies, tests with `node:test`. The versions move from `docker-bake.hcl` to `docker-bake.json`, so the code reads them as data instead of parsing HCL. One new-versions PR per stack, with EOL and KEEP lists per stack (`PHP_EOL_LINES`, `NODE_KEEP_LINES`, ...) so the two PRs never conflict. Replaces PR #18. Shell stays only inside the images (`bootstrap.sh` and the project hooks), where there is no Node |
 
 ---
 
