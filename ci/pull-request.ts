@@ -4,7 +4,8 @@
 // Commits are made with the git data API, so no git credentials touch the disk. The app has no `workflows`
 // permission, so the branch never moves across master's history (GitHub would count that as changing workflows):
 // - no open PR: the branch is deleted and recreated as master + one commit
-// - open PR: one commit is added on top (fast-forward), only if the branch holds nothing but the app's commits
+// - open PR: one commit is added on top (fast-forward), only if the branch holds nothing but the app's commits;
+//   if master moved on since, the PR is replaced instead, because a commit on the old base can conflict with master
 // - master already has the result (e.g. the line was put in KEEP_LINES): an open PR is closed
 import { api, fileAt, HttpError, repo } from './github.ts'
 
@@ -27,7 +28,7 @@ export async function syncPullRequest({ branch, master, changed, content, title,
   if (!changed) {
     // While a new line waits for its image, the open PR (and any work on it) is still needed
     if (!pr || waiting) return
-    const others = await commitsByOthers(master, pr.head.sha)
+    const { others } = await compare(master, pr.head.sha)
     if (others.length) {
       console.log(`PR #${pr.number} looks stale but has commits by others (${others.join(' ')}), leaving it open`)
       return
@@ -43,21 +44,19 @@ export async function syncPullRequest({ branch, master, changed, content, title,
     error => { if (error instanceof HttpError && error.status === 404) return null; throw error },
   )
 
-  if (!pr) {
-    if (tip) await api(`repos/${repo}/git/refs/heads/${branch}`, { method: 'DELETE' })
-    const commit = await commitOn(master, content, title)
-    await api(`repos/${repo}/git/refs`, { method: 'POST', body: { ref: `refs/heads/${branch}`, sha: commit } })
-    const created = await api(`repos/${repo}/pulls`, { method: 'POST', body: { base: 'master', head: branch, title, body: prBody } })
-    console.log(`Opened ${created.html_url}`)
-    return
-  }
+  if (!pr) return openPullRequest(branch, tip, master, content, title, prBody)
 
   if (!tip) throw new Error(`PR #${pr.number} is open but ${branch} does not exist`)
   if ((await fileAt(file, tip)) === content) {
     console.log(`${branch} already has this ${file}`)
   } else {
-    const others = await commitsByOthers(master, tip)
+    const { others, behind } = await compare(master, tip)
     if (others.length) throw new Error(`${branch} has commits by others (${others.join(' ')}). Merge or close PR #${pr.number}, then rerun.`)
+    if (behind) {
+      await api(`repos/${repo}/issues/${pr.number}/comments`, { method: 'POST', body: { body: 'master has moved on, so new-versions.yml replaces this PR with a new one on top of master.' } })
+      await api(`repos/${repo}/pulls/${pr.number}`, { method: 'PATCH', body: { state: 'closed' } })
+      return openPullRequest(branch, tip, master, content, title, prBody)
+    }
     const commit = await commitOn(tip, content, title)
     // Not forced: rejected if the branch moved in the meantime
     await api(`repos/${repo}/git/refs/heads/${branch}`, { method: 'PATCH', body: { sha: commit, force: false } })
@@ -66,10 +65,20 @@ export async function syncPullRequest({ branch, master, changed, content, title,
   console.log(`Updated ${pr.html_url}`)
 }
 
-// Short SHAs of the branch's commits that the app (BOT) did not make
-async function commitsByOthers(master: string, tip: string): Promise<string[]> {
-  const { commits } = await api(`repos/${repo}/compare/${master}...${tip}`)
-  return commits.filter((c: any) => c.author?.login !== process.env.BOT).map((c: any) => c.sha.slice(0, 7))
+// Recreates the branch as master + one commit and opens a PR from it
+async function openPullRequest(branch: string, tip: string | null, master: string, content: string, title: string, body: string): Promise<void> {
+  if (tip) await api(`repos/${repo}/git/refs/heads/${branch}`, { method: 'DELETE' })
+  const commit = await commitOn(master, content, title)
+  await api(`repos/${repo}/git/refs`, { method: 'POST', body: { ref: `refs/heads/${branch}`, sha: commit } })
+  const created = await api(`repos/${repo}/pulls`, { method: 'POST', body: { base: 'master', head: branch, title, body } })
+  console.log(`Opened ${created.html_url}`)
+}
+
+// The branch's commits that the app (BOT) did not make (short SHAs), and whether master has commits the branch lacks
+async function compare(master: string, tip: string): Promise<{ others: string[]; behind: boolean }> {
+  const { commits, behind_by } = await api(`repos/${repo}/compare/${master}...${tip}`)
+  const others = commits.filter((c: any) => c.author?.login !== process.env.BOT).map((c: any) => c.sha.slice(0, 7))
+  return { others, behind: behind_by > 0 }
 }
 
 // A new commit on <parent> whose tree only changes docker-bake.json
