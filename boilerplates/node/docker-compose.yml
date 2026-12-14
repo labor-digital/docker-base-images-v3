@@ -1,0 +1,62 @@
+services:
+  app:
+    restart: "no"
+    image: '${DOCKER_BASE_IMAGE}:${DOCKER_BASE_TAG}-dev'
+    container_name: '${COMPOSE_PROJECT_NAME}'
+    # entrypoint: ["/opt/bootstrap.sh"] ## Add to avoid Doppler
+    depends_on:
+      - data
+      - mysql
+      - import
+    ports:
+      - "${APP_IP}:80:8000"
+    env_file:
+      - .env
+    environment:
+      - 'APP_MYSQL_HOST=${COMPOSE_PROJECT_NAME}-mysql'
+    volumes:
+      - ${APP_SSH_DIR}:/home/ssh-labor/.ssh
+      - ${APP_WORKING_DIR}:/var/www/html
+      - ${APP_LOG_DIR}:/var/www/logs
+      - ${APP_OPT_DIR}/bootstrap.sh:/opt/project/bootstrap.sh
+      - ${APP_OPT_DIR}/build.sh:/opt/project/build.sh
+      - ${APP_OPT_DIR}/development.sh:/opt/project/development.sh
+      - ${APP_OPT_DIR}/directories.sh:/opt/project/directories.sh
+      - ${APP_OPT_DIR}/permissions.sh:/opt/project/permissions.sh
+      - ${APP_ROOT_DIR}/.env.app:/opt/.env.app
+      # Optional: your own certificate (certificate + key in one file) and the root CA that issued it, e.g. from mkcert.
+      # Without them the container generates a self-signed certificate at its first start.
+      # - /path/to/merged.crt:/var/cert/merged.crt:ro
+      # - /path/to/rootCA.pem:/var/cert/ca.crt:ro
+    volumes_from:
+      - data
+  mysql:
+    restart: "no"
+    container_name: '${COMPOSE_PROJECT_NAME}-mysql'
+    image: 'mariadb:11.4'
+    env_file:
+      - .env
+    ports:
+      - "${APP_IP}:3306:3306"
+  data:
+    restart: "no"
+    container_name: '${COMPOSE_PROJECT_NAME}-data'
+    image: ubuntu
+    volumes:
+      - '${APP_DATA_DIR}:/var/www/html_data'
+  import:
+    restart: "no"
+    container_name: '${COMPOSE_PROJECT_NAME}-import'
+    image: 'labordigital/import-export:latest'
+    depends_on:
+      - mysql
+      - data
+    env_file:
+      - .env
+    environment:
+      - 'APP_MYSQL_HOST=${COMPOSE_PROJECT_NAME}-mysql'
+      - MYSQL_PORT=3306
+    volumes:
+      - '${APP_IMPORT_DIR}:/var/www/html_import'
+    volumes_from:
+      - data
