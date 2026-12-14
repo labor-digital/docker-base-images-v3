@@ -9,6 +9,7 @@ on:
     branches: [master]
     paths:
       - docker-bake.hcl
+      - docker-bake.json
       - images/**
       - shared/**
       - .github/workflows/release.yml
@@ -252,8 +253,8 @@ jobs:
             merged_by=$(jq -r '.merged_by.login' <<< "$pr")
             [ "$merged_by" = "labor-renovate[bot]" ] || { echo "PR #$number was merged by $merged_by, not the auto lane"; continue; }
 
-            changes=$(gh api "repos/$REPO/pulls/$number/files" --jq '.[] | select(.filename == "docker-bake.hcl") | .patch' \
-              | { grep -E '^[-+] ' || true; } | sed -E 's/^([-+]).*tag = "([^"]+)", digest = "sha256:([a-f0-9]{12}).*/\1 \2 (\3)/')
+            changes=$(gh api "repos/$REPO/pulls/$number/files" --jq '.[] | select(.filename == "docker-bake.json") | .patch' \
+              | { grep -E '^[-+] ' || true; } | sed -E 's/^([-+]).*"tag": "([^"]+)", "digest": "sha256:([a-f0-9]{12}).*/\1 \2 (\3)/')
             # shellcheck disable=SC2016 # the backticks are a Markdown code fence, not a command substitution
             body=$(printf '#%s %s\n\n```diff\n%s\n```\n\nRelease: %s · Tests and Trivy: see the checks of #%s\n' \
               "$number" "$(jq -r .title <<< "$pr")" "$changes" "$RUN_URL" "$number")

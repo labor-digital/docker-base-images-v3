@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# One Dockerfile for every Node LTS line. The line (upstream tag + digest) comes from docker-bake.hcl.
+# One Dockerfile for every Node LTS line. The line (upstream tag + digest) comes from docker-bake.json.
 # Always build through bake (docker buildx bake node22-base): it passes NODE_IMAGE, DOPPLER_VERSION and the shared contexts.
 ARG NODE_IMAGE
 

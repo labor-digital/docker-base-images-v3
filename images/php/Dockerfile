@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
-# One Dockerfile for every PHP line. The line (upstream tag + digest) comes from docker-bake.hcl.
+# One Dockerfile for every PHP line. The line (upstream tag + digest) comes from docker-bake.json.
 # Always build through bake (docker buildx bake php84-base): it passes PHP_IMAGE, DOPPLER_VERSION and the shared contexts.
 ARG PHP_IMAGE
 
 FROM mlocati/php-extension-installer:2.13.4@sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de AS ext-installer
-FROM composer:2.11.3@sha256:4e5f671c4a5784b422c20fcb993a38da96529438889dbce40be27c452d18dd6d AS composer
+FROM composer:2.11.3@sha256:7300b1d7254fa3d1db0d6b30f006f7898fc768f28db6720607cb66e59566032f AS composer
 
 # ===================================================
 # base: what runs in production
