@@ -5,7 +5,8 @@
         { "line": "8.2", "image": "php", "tag": "8.2.36-apache", "digest": "sha256:b984866993ba8189f1df9f4fc4a09be9ad7603fd27b20e42a693c830f751f98d" },
         { "line": "8.3", "image": "php", "tag": "8.3.37-apache", "digest": "sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd" },
         { "line": "8.4", "image": "php", "tag": "8.4.28-apache", "digest": "sha256:95c1a1dfaaffef4bcfee563838c50620457a3c00196c4bf5ddb66934d707fea2" },
-        { "line": "8.5", "image": "php", "tag": "8.5.13-apache", "digest": "sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1" }
+        { "line": "8.5", "image": "php", "tag": "8.5.13-apache", "digest": "sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1" },
+        { "line": "8.6", "image": "php", "tag": "8.6.0-apache", "digest": "sha256:17e914da4f48db2a395f3a9e69206cd311b2d8dfdebc802477a31a69a246ecff" }
       ]
     },
     "PHP_EOL_LINES": {
