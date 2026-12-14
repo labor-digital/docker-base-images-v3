@@ -76,6 +76,11 @@
       "platformAutomerge": false,
       "automergeStrategy": "merge-commit",
       "rebaseWhen": "behind-base-branch"
+    },
+    {
+      "description": "Keep the npm dev tools (typescript, @types/node) out of the preset's node.js group, so a Node image update stays a pure docker-bake.json change for the auto lane.",
+      "matchManagers": ["npm"],
+      "groupName": "npm dev tools"
     }
   ]
 }
