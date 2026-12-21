@@ -16,9 +16,9 @@
     },
     "NODE_VERSIONS": {
       "default": [
-        { "line": "22", "image": "node", "tag": "22.24.0-trixie-slim", "digest": "sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1" },
-        { "line": "24", "image": "node", "tag": "24.22.3-trixie-slim", "digest": "sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4" },
-        { "line": "26", "image": "node", "tag": "26.15.0-trixie-slim", "digest": "sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818" }
+        { "line": "22", "image": "node", "tag": "22.24.0-trixie-slim", "digest": "sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298" },
+        { "line": "24", "image": "node", "tag": "24.24.0-trixie-slim", "digest": "sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6" },
+        { "line": "26", "image": "node", "tag": "26.15.1-trixie-slim", "digest": "sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e" }
       ]
     },
     "NODE_EOL_LINES": {
