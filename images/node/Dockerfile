@@ -56,7 +56,7 @@ ENV NODE_ENV=development
 RUN apt-get update \
     && apt-get install -y --no-install-recommends sudo vim nano git \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install -g nodemon@3.1.14 npm-check-updates@23.1.1 \
+    && npm install -g nodemon@3.1.15 npm-check-updates@23.1.1 \
     && npm cache clean --force
 
 # "shared-dev" is a bake named context (shared/rootfs-dev), copied whole like "shared"
